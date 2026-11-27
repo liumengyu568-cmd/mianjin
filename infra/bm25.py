@@ -21,6 +21,7 @@ class BM25Index:
         """docs: [(id, text, metadata)]"""
         self.ids = [d[0] for d in docs]
         self.metas = [d[2] for d in docs]
+        self.texts = {d[0]: d[1] for d in docs}
         corpus = [tokenize(d[1]) or ["∅"] for d in docs]
         self.bm25 = BM25Okapi(corpus) if corpus else None
 

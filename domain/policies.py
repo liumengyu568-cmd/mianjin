@@ -34,6 +34,8 @@ class RetrievePolicy(BaseModel):
     k: int = 50
     rerank_top: int = 20
     rrf_k: int = 60
+    min_vector_sim: float = 0.5
+    min_rerank_score: float = 0.05
 
 
 class JudgePolicy(BaseModel):

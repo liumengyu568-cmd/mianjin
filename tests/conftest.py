@@ -24,3 +24,22 @@ def kimi_docs():
         raw, ocr = load_fixture(name)
         out[name] = (raw, ocr, build_canonical(raw.post_id, raw.title, raw.body, ocr, raw.tags))
     return out
+
+
+@pytest.fixture
+def indexed(store):
+    """两篇 Kimi 样例 + 一篇非面经，跑完整条入库流水线（mock LLM、内存向量库）。返回 (store, ctx)。"""
+    from tests.test_pipeline import _ctx, _seed
+    from agents import ingest_pipeline
+    ctx = _ctx(store, _seed(store))
+    ingest_pipeline.run(ctx)
+    return store, ctx
+
+
+@pytest.fixture
+def deps(indexed):
+    from agents.rag_search_agent import Deps
+    from infra.reranker import NoopReranker
+    store, ctx = indexed
+    return Deps(store=store, vector=ctx.vector, emb=ctx.emb, reranker=NoopReranker(),
+                normalizer=ctx.normalizer, policies=ctx.policies, llm=None)
