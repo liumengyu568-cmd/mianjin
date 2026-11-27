@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>面筋 · 快来烤出属于你的面筋！</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <h1>面筋</h1>
+    <p class="slogan">快来烤出属于你的面筋！</p>
+  </header>
+
+  <section class="stage">
+    <svg id="toaster" class="toaster idle" viewBox="0 0 320 240" role="img" aria-label="烤面包机">
+      <defs>
+        <filter id="wc" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3"/>
+          <feDisplacementMap in="SourceGraphic" scale="3"/>
+        </filter>
+        <radialGradient id="bodyG" cx="40%" cy="30%" r="80%">
+          <stop offset="0" stop-color="#f6e3c8"/><stop offset="1" stop-color="#e7c79c"/>
+        </radialGradient>
+        <linearGradient id="toastG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f3c987"/><stop offset="1" stop-color="#d99a55"/>
+        </linearGradient>
+      </defs>
+      <!-- 吐司 -->
+      <g id="toast" class="toast">
+        <path d="M118 120 q0 -42 42 -42 q42 0 42 42 v40 h-84 z" fill="url(#toastG)" stroke="#b97a3c" stroke-width="3" filter="url(#wc)"/>
+        <path d="M128 122 q0 -32 32 -32 q32 0 32 32 v34 h-64 z" fill="#fbe6bd" opacity=".85"/>
+        <circle cx="148" cy="118" r="2.5" fill="#6b4a2a"/><circle cx="172" cy="118" r="2.5" fill="#6b4a2a"/>
+        <path d="M152 128 q8 6 16 0" stroke="#6b4a2a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </g>
+      <!-- 机身 -->
+      <g filter="url(#wc)">
+        <rect x="58" y="110" width="204" height="110" rx="38" fill="url(#bodyG)" stroke="#c99e6d" stroke-width="3"/>
+        <rect x="110" y="112" width="100" height="12" rx="6" fill="#8a6a4a" opacity=".75"/>
+        <rect class="coil" x="114" y="114" width="92" height="6" rx="3" fill="#e9785a" opacity="0"/>
+        <rect x="248" y="140" width="22" height="10" rx="5" fill="#b98a5a"/>
+        <circle cx="96" cy="176" r="11" fill="#f2d7b2" stroke="#c99e6d" stroke-width="2"/>
+        <rect x="80" y="214" width="26" height="10" rx="4" fill="#c99e6d"/>
+        <rect x="214" y="214" width="26" height="10" rx="4" fill="#c99e6d"/>
+      </g>
+      <g class="steam" opacity="0">
+        <path d="M140 70 q-8 -12 0 -24 q8 -12 0 -24" stroke="#d8c3a5" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M180 70 q-8 -12 0 -24 q8 -12 0 -24" stroke="#d8c3a5" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </g>
+      <g class="plate" opacity="0">
+        <ellipse cx="160" cy="100" rx="60" ry="12" fill="#fff" stroke="#d9cbb4" stroke-width="3"/>
+      </g>
+    </svg>
+    <p id="status" class="status">输入问题，开始烘烤</p>
+  </section>
+
+  <form id="searchForm" class="search">
+    <input id="q" type="text" autocomplete="off" placeholder="例如：Kimi AI 产品面经 / 产品经理面试里关于评测的问题，哪种更合理？我是 agent 初学者" required>
+    <select id="timeRange" aria-label="时效">
+      <option value="3m">近 3 个月</option>
+      <option value="6m" selected>近半年</option>
+      <option value="1y">近 1 年</option>
+      <option value="all">不限</option>
+    </select>
+    <button type="submit" id="goBtn">烤一下</button>
+  </form>
+
+  <button id="jam" class="jam" type="button" title="来点果酱">
+    <svg viewBox="0 0 64 80" aria-hidden="true"><rect x="14" y="6" width="36" height="12" rx="4" fill="#e9a3a3"/><rect x="10" y="18" width="44" height="56" rx="14" fill="#c8486a" opacity=".85"/><rect x="18" y="34" width="28" height="18" rx="4" fill="#fff4e6"/></svg>
+    <span>来点果酱</span>
+  </button>
+
+  <section id="results" class="results" hidden>
+    <div id="relax" class="relax" hidden></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="summary" role="tab">面经总结</button>
+      <button class="tab" data-tab="posts" role="tab">帖子原文 <span id="postCount"></span></button>
+    </nav>
+    <div id="pane-summary" class="pane"></div>
+    <div id="pane-posts" class="pane" hidden></div>
+  </section>
+</main>
+
+<dialog id="modal"><div id="modalBody"></div><form method="dialog"><button>关闭</button></form></dialog>
+<script src="/static/app.js"></script>
+</body>
+</html>
