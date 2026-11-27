@@ -19,7 +19,7 @@ retrieve:
   k: 50
   rerank_top: 20
   rrf_k: 60
-  min_vector_sim: 0.5     # 无 BM25 命中时，向量相似度低于此值视为不相关
+  min_vector_sim: 0.75    # gte-small 下无关文本相似度约 0.72，低于此值且无 BM25 命中视为不相关
   min_rerank_score: 0.05  # bge-reranker 概率分低于此值丢弃
 judge:
   min_posts: 3          # 【待定】
