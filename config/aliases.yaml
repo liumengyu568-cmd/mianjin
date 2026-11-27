@@ -12,8 +12,9 @@ companies:
   kuaishou: {name: 快手, aliases: [快手, 可灵, Kuaishou]}
   deepseek: {name: DeepSeek, aliases: [DeepSeek, deepseek, 深度求索]}
 roles:
-  ai_pm: {name: AI 产品经理, aliases: [AI产品, AI 产品, AI PM, AIPM, AI产品经理, AI 产品经理, 产品实习生, 产品经理, 搜推产运, 产品运营, 产运, 大模型产品, PM]}
-  ai_strategy: {name: AI 战略, aliases: [AI战略, AI 战略, 战略分析, 战略岗, 战略, 行业研究, 商业分析]}
+  # related：放宽检索第 1 级「岗位近义词」时一并纳入的岗位
+  ai_pm: {name: AI 产品经理, related: [ai_strategy], aliases: [AI产品, AI 产品, AI PM, AIPM, AI产品经理, AI 产品经理, 产品实习生, 产品经理, 搜推产运, 产品运营, 产运, 大模型产品, PM]}
+  ai_strategy: {name: AI 战略, related: [ai_pm], aliases: [AI战略, AI 战略, 战略分析, 战略岗, 战略, 行业研究, 商业分析]}
 levels:
   实习: [实习, 实习生, 日常实习, 暑期实习, 找实习]
   校招: [校招, 秋招, 春招, 应届]
