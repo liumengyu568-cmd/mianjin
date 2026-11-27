@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import random
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -210,52 +211,80 @@ def default_ctx(chunk_mode: str = "llm", store=None, with_ocr: bool = True) -> C
 
 # ── ① 抓取（单独入口，不在 STAGES 内）────────────────────────
 
-def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: bool = True,
-           delay: tuple[float, float] = (2, 5), on_progress: Callable[[str], None] = print) -> dict:
-    """搜索 + 抓正文 + 下载图片，入库 status=scraped。已存在的 post_id 跳过（断点续抓）。"""
-    import time
+@dataclass
+class KeywordResult:
+    keyword: str
+    found: int = 0
+    new: int = 0
+    skipped: int = 0
+    failed: int = 0
+    complete: bool = True      # False = 因达到篇数上限中途停止
 
-    from infra.browser import BlockedError, open_page, wait_for_login
-    from skills.scrape_fetch import download_images, fetch_post
-    from skills.scrape_search import search_posts
 
-    new = skipped = failed = 0
+@contextmanager
+def scrape_session(headless: bool = True, on_progress: Callable[[str], None] = print):
+    """打开一次浏览器（持久化登录），供多个关键词复用。"""
+    from infra.browser import open_page, wait_for_login
     with open_page(headless=headless) as page:
         page.goto("https://www.xiaohongshu.com/explore", wait_until="domcontentloaded", timeout=30000)
         page.wait_for_timeout(3000)
         if not headless and page.query_selector(".login-container, .login-modal"):
             on_progress("请在弹出的浏览器里扫码登录小红书（最多等 3 分钟）…")
             wait_for_login(page)
+        yield page
+
+
+def scrape_keyword(page, store, kw: str, limit: int, per_keyword: int, delay: tuple[float, float] = (2, 5),
+                   on_progress: Callable[[str], None] = print) -> KeywordResult:
+    """单个关键词：搜索 → 逐篇抓详情 → 下载图片，最多新增 limit 篇。风控时抛 BlockedError。"""
+    import time
+
+    from infra.browser import BlockedError
+    from skills.scrape_fetch import download_images, fetch_post
+    from skills.scrape_search import search_posts
+
+    r = KeywordResult(kw)
+    hits = search_posts(page, kw, per_keyword)
+    r.found = len(hits)
+    on_progress(f"🔍 搜索「{kw}」得到 {len(hits)} 条")
+    for hit in hits:
+        if r.new >= limit:
+            r.complete = False
+            break
+        if store.has_post(hit.post_id):
+            r.skipped += 1
+            continue
+        try:
+            raw = fetch_post(page, hit)
+            store.insert_post(raw)
+            imgs = download_images(raw, settings.images_dir())
+            store.save_images(raw.post_id, [Image(post_id=raw.post_id, idx=i.idx, path=i.path, url=i.url)
+                                            for i in imgs])
+            r.new += 1
+            on_progress(f"  [{r.new}] {raw.post_id} {raw.title[:30]}（{len(imgs)} 图）")
+        except BlockedError:
+            raise
+        except Exception as e:
+            r.failed += 1
+            log.warning("抓取失败 %s: %s", hit.post_id, e)
+        time.sleep(random.uniform(*delay))
+    store.record_keyword_run(kw, r.found, r.new)
+    on_progress(f"✓「{kw}」完成：新增 {r.new} 篇，已存在跳过 {r.skipped}")
+    return r
+
+
+def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: bool = True,
+           delay: tuple[float, float] = (2, 5), on_progress: Callable[[str], None] = print) -> dict:
+    """命令行入口：多个关键词共用一个浏览器，总共最多新增 limit 篇。"""
+    from infra.browser import BlockedError
+    new = skipped = failed = 0
+    with scrape_session(headless, on_progress) as page:
         try:
             for kw in keywords:
                 if new >= limit:
                     break
-                hits = search_posts(page, kw, per_keyword)
-                on_progress(f"🔍 搜索「{kw}」得到 {len(hits)} 条")
-                kw_new = 0
-                for hit in hits:
-                    if new >= limit:
-                        break
-                    if store.has_post(hit.post_id):
-                        skipped += 1
-                        continue
-                    try:
-                        raw = fetch_post(page, hit)
-                        store.insert_post(raw)
-                        imgs = download_images(raw, settings.images_dir())
-                        store.save_images(raw.post_id, [Image(post_id=raw.post_id, idx=i.idx, path=i.path, url=i.url)
-                                                        for i in imgs])
-                        new += 1
-                        kw_new += 1
-                        on_progress(f"[{new}/{limit}] {raw.post_id} {raw.title[:30]}（{len(imgs)} 图）")
-                    except BlockedError:
-                        raise
-                    except Exception as e:
-                        failed += 1
-                        log.warning("抓取失败 %s: %s", hit.post_id, e)
-                    time.sleep(random.uniform(*delay))
-                store.record_keyword_run(kw, len(hits), kw_new)
-                on_progress(f"✓「{kw}」完成：新增 {kw_new} 篇")
+                r = scrape_keyword(page, store, kw, limit - new, per_keyword, delay, on_progress)
+                new, skipped, failed = new + r.new, skipped + r.skipped, failed + r.failed
         except BlockedError as e:
             on_progress(f"⚠️ 触发风控（{e}），已停止。请加 --no-headless 手动处理验证码/登录后重跑。")
     return {"new": new, "skipped": skipped, "failed": failed}

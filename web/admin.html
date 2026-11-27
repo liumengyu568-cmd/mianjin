@@ -49,17 +49,39 @@
           </div>
         </div>
       </div>
-      <p class="hint">单击勾选、双击直接移动。灰色是已抓取过的关键词（显示时间与新增篇数），点「重抓」可再次移到左侧。</p>
+      <p class="hint">单击勾选、双击直接移动。灰色是已抓取过的关键词（显示时间与新增篇数），点「重抓」可再次移到左侧；标「排队中」的已在队列里。</p>
       <div class="row">
-        <label>本次上限 <input id="limit" type="number" min="1" max="200" value="20"> 篇</label>
-        <label>每个关键词取 <input id="perKw" type="number" min="1" max="50" value="20"> 条</label>
-        <label class="chk"><input id="showBrowser" type="checkbox" checked> 显示浏览器（首次需扫码登录）</label>
-        <label class="chk"><input id="doOcr" type="checkbox" checked> 抓完自动本地 OCR</label>
-      </div>
-      <div class="row">
-        <button class="primary" id="btnScrape">发起抓取</button>
+        <button class="primary" id="btnScrape">加入抓取队列</button>
         <span class="hint" id="scrapeHint"></span>
       </div>
+    </div>
+
+    <div class="card" id="queueCard">
+      <div class="row between">
+        <div><strong>抓取队列</strong> <span class="qstate" id="qState">—</span> <span class="hint" id="qDetail"></span></div>
+        <div class="qbtns">
+          <button id="btnPause" type="button">暂停</button>
+          <button id="btnRunNow" type="button">立即开始下一轮</button>
+          <button id="btnClearDone" type="button">清理已结束</button>
+        </div>
+      </div>
+      <div class="row qsettings">
+        <label>每轮最多新增 <input id="qRound" type="number" min="1" max="200"> 篇</label>
+        <label>每个关键词取 <input id="qPerKw" type="number" min="1" max="50"> 条</label>
+        <label>轮间隔 <input id="qInterval" type="number" min="0" max="1440"> 分钟</label>
+        <label class="chk"><input id="qShow" type="checkbox"> 显示浏览器（首次需扫码）</label>
+        <label class="chk"><input id="qOcr" type="checkbox"> 本地 OCR</label>
+        <label class="chk"><input id="qBuild" type="checkbox"> 自动归库</label>
+        <select id="qMode"><option value="auto">自动（有 key 用 LLM）</option><option value="llm">LLM 切块</option><option value="rule">纯规则切块</option></select>
+      </div>
+      <p class="hint">worker 串行逐个关键词：搜索 → 抓详情 → 本轮结束后 OCR → 自动归库。每轮达到篇数上限就停，队列里还有任务时按轮间隔自动开下一轮（0 = 立刻接着跑）。遇到验证码 / 风控会自动暂停，处理后点「继续」。设置修改后立即生效。</p>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>#</th><th>关键词</th><th>状态</th><th>搜到</th><th>新增</th><th>轮次</th><th>入队</th><th>结束</th><th>说明</th><th></th></tr></thead>
+          <tbody id="taskRows"></tbody>
+        </table>
+      </div>
+      <pre id="qLog" class="log"></pre>
     </div>
   </section>
 
@@ -108,7 +130,7 @@
 
   <section class="card">
     <div class="row between">
-      <strong>任务日志</strong>
+      <strong>归库日志</strong>
       <span class="hint" id="jobState">暂无任务</span>
     </div>
     <pre id="log" class="log"></pre>

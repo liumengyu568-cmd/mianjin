@@ -73,3 +73,19 @@ textarea { width: 100%; resize: vertical; line-height: 1.6; }
   .tf-mid button:first-child { transform: rotate(90deg); }
   .tf-mid button:last-child { transform: rotate(90deg); }
 }
+
+/* 抓取队列 */
+.qstate { display: inline-block; font-size: 12px; padding: 1px 10px; border-radius: 999px; background: var(--sys); margin-left: 6px; }
+.qstate.running { background: #fde9c8; color: #8a5a2c; }
+.qstate.waiting { background: #e8eef6; color: #4a6380; }
+.qstate.paused { background: #f8e1e1; color: #9a3b3b; }
+.qbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.qsettings input[type=number] { width: 64px; }
+.badge.queued { background: #e8eef6; color: #4a6380; }
+.badge.running { background: #fde9c8; color: #8a5a2c; }
+.badge.done { background: #e4f1e2; color: #3e6b39; }
+.badge.failed { background: #f8e1e1; color: #9a3b3b; }
+.badge.cancelled { background: #eee; color: #888; }
+.tbl td .act { font-size: 12px; padding: 2px 10px; }
+.tf-list li .tag { font-size: 11px; color: #4a6380; background: #e8eef6; border-radius: 999px; padding: 0 8px; margin-left: auto; }
+.tf-list li.queued { cursor: default; color: #7d8ea3; }

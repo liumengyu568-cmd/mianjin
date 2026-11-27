@@ -9,7 +9,7 @@ from typing import Iterable, Optional
 from sqlalchemy import delete
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from domain.models import (CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
+from domain.models import (AppSetting, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
                            PostStatus, Profile, Question, ReviewItem)
 from domain.schemas import CanonicalDoc, LineRef, OcrLineData, RawPost
 from infra import settings
@@ -226,6 +226,65 @@ class Store:
     def keyword_runs(self) -> dict[str, KeywordRun]:
         with self.session() as s:
             return {k.keyword: k for k in s.exec(select(KeywordRun))}
+
+    # ── 抓取队列 ─────────────────────────────────────────────
+    def enqueue(self, keywords: list[str]) -> list[ScrapeTask]:
+        """已在排队/进行中的关键词不重复入队。"""
+        with self.session() as s:
+            active = {t.keyword for t in s.exec(select(ScrapeTask).where(
+                ScrapeTask.status.in_(["queued", "running"])))}
+            out = []
+            for k in keywords:
+                if k in active:
+                    continue
+                t = ScrapeTask(keyword=k, created_at=datetime.now())
+                s.add(t)
+                out.append(t)
+                active.add(k)
+            s.commit()
+            for t in out:
+                s.refresh(t)
+            return out
+
+    def tasks(self, statuses: Optional[list[str]] = None) -> list[ScrapeTask]:
+        with self.session() as s:
+            q = select(ScrapeTask)
+            if statuses:
+                q = q.where(ScrapeTask.status.in_(statuses))
+            return list(s.exec(q.order_by(ScrapeTask.id)))
+
+    def next_task(self) -> Optional[ScrapeTask]:
+        t = self.tasks(["queued"])
+        return t[0] if t else None
+
+    def update_task(self, task_id: int, **fields) -> Optional[ScrapeTask]:
+        with self.session() as s:
+            t = s.get(ScrapeTask, task_id)
+            if t:
+                for k, v in fields.items():
+                    setattr(t, k, v)
+                s.add(t)
+                s.commit()
+                s.refresh(t)
+            return t
+
+    def delete_tasks(self, statuses: list[str]) -> int:
+        with self.session() as s:
+            rows = list(s.exec(select(ScrapeTask).where(ScrapeTask.status.in_(statuses))))
+            for r in rows:
+                s.delete(r)
+            s.commit()
+            return len(rows)
+
+    def get_setting(self, key: str, default: dict) -> dict:
+        with self.session() as s:
+            row = s.get(AppSetting, key)
+        return {**default, **json.loads(row.value)} if row else dict(default)
+
+    def set_setting(self, key: str, value: dict) -> None:
+        with self.session() as s:
+            s.merge(AppSetting(key=key, value=json.dumps(value, ensure_ascii=False)))
+            s.commit()
 
     # ── review ───────────────────────────────────────────────
     def add_review(self, post_id: str, reason: str, payload: dict) -> None:

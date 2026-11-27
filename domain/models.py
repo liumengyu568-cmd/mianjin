@@ -164,6 +164,28 @@ class KeywordRun(SQLModel, table=True):
     last_run: Optional[NaiveDatetime] = None
 
 
+class ScrapeTask(SQLModel, table=True):
+    """抓取队列中的一个任务（一个关键词）。
+    status: queued 排队 / running 进行中 / done 完成 / failed 失败 / cancelled 已取消"""
+    __tablename__ = "scrape_tasks"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    keyword: str = Field(index=True)
+    status: str = Field(default="queued", index=True)
+    found: int = 0
+    new: int = 0
+    rounds: int = 0                     # 被执行了几轮（因篇数上限中断会在下一轮继续）
+    note: str = ""
+    created_at: Optional[NaiveDatetime] = None
+    started_at: Optional[NaiveDatetime] = None
+    finished_at: Optional[NaiveDatetime] = None
+
+
+class AppSetting(SQLModel, table=True):
+    __tablename__ = "app_settings"
+    key: str = Field(primary_key=True)
+    value: str = "{}"                   # JSON
+
+
 class ReviewItem(SQLModel, table=True):
     __tablename__ = "review_queue"
     id: Optional[int] = Field(default=None, primary_key=True)

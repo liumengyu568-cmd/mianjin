@@ -16,6 +16,14 @@ WEB = ROOT / "web"
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
+@app.on_event("startup")
+def _start_queue():
+    import os
+    if os.getenv("MIANJIN_NO_QUEUE") != "1":
+        from api.deps import get_queue
+        get_queue().start()
+
+
 @app.get("/")
 def index():
     return FileResponse(WEB / "index.html")

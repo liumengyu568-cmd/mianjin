@@ -15,7 +15,7 @@ from typing import Callable, Literal, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from api.deps import get_deps
+from api.deps import get_deps, get_queue
 from infra import settings
 
 router = APIRouter(prefix="/admin")
@@ -97,7 +97,9 @@ def config():
     pol = d.policies
     runs = d.store.keyword_runs()
     kws = settings.keywords() + [k for k in runs if k not in settings.keywords()]
-    keywords = [{"keyword": k, "scraped": k in runs,
+    kws = list(dict.fromkeys(kws + [t.keyword for t in d.store.tasks()]))
+    active = {t.keyword for t in d.store.tasks(["queued", "running"])}
+    keywords = [{"keyword": k, "scraped": k in runs, "queued": k in active,
                  "last_run": runs[k].last_run.strftime("%m-%d %H:%M") if k in runs and runs[k].last_run else None,
                  "found": runs[k].found if k in runs else 0, "new": runs[k].new if k in runs else 0}
                 for k in kws]
@@ -107,40 +109,58 @@ def config():
             "profile_dir": str(__import__("infra.browser", fromlist=["USER_DATA_DIR"]).USER_DATA_DIR)}
 
 
-# ── 发起抓取 ──────────────────────────────────────────────────
+# ── 抓取队列 ──────────────────────────────────────────────────
 
-class ScrapeReq(BaseModel):
+class EnqueueReq(BaseModel):
     keywords: list[str]
-    limit: int = 20
-    per_keyword: int = 20
-    headless: bool = False
-    ocr: bool = True
 
 
-@router.post("/scrape")
-def start_scrape(req: ScrapeReq):
-    kws = [k.strip() for k in req.keywords if k.strip()]
-    if not kws:
-        raise HTTPException(400, "至少填一个关键词")
+class QueueSettingsReq(BaseModel):
+    round_limit: Optional[int] = None
+    per_keyword: Optional[int] = None
+    interval_minutes: Optional[int] = None
+    auto_build: Optional[bool] = None
+    build_mode: Optional[Literal["auto", "llm", "rule"]] = None
+    headless: Optional[bool] = None
+    ocr: Optional[bool] = None
 
-    def fn(job: Job) -> dict:
-        from agents import ingest_pipeline
-        d = get_deps()
-        pol = d.policies
-        job.log(f"开始抓取：{len(kws)} 个关键词，上限 {req.limit} 篇，每词 {req.per_keyword} 条，"
-                f"{'后台' if req.headless else '显示浏览器'}")
-        r = ingest_pipeline.scrape(d.store, kws, req.limit, req.per_keyword, headless=req.headless,
-                                   delay=tuple(pol.scrape.delay_seconds), on_progress=job.log)
-        job.log(f"抓取结束：新增 {r['new']}，已存在跳过 {r['skipped']}，失败 {r['failed']}")
-        if req.ocr and r["new"]:
-            from infra.ocr import ocr_image
-            job.log("开始本地 OCR（首次会加载 PaddleOCR 模型）…")
-            ctx = ingest_pipeline.Ctx(store=d.store, policies=pol, normalizer=d.normalizer, ocr_fn=ocr_image)
-            r["ocr"] = ingest_pipeline.run(ctx, stages=["ocr"], on_progress=job.log)["stages"]["ocr"]
-        r["status"] = d.store.status_counts()
-        return r
 
-    return _start("scrape", fn).view()
+@router.get("/queue")
+def queue_state(since: int = 0):
+    return get_queue().snapshot(since)
+
+
+@router.post("/queue/enqueue")
+def queue_enqueue(req: EnqueueReq):
+    n = get_queue().enqueue(req.keywords)
+    return {"added": n, **get_queue().snapshot(10 ** 9)}
+
+
+@router.post("/queue/settings")
+def queue_settings(req: QueueSettingsReq):
+    return get_queue().update_settings(**req.model_dump())
+
+
+@router.post("/queue/{action}")
+def queue_action(action: Literal["pause", "resume", "run-now", "clear"]):
+    q = get_queue()
+    if action == "pause":
+        q.pause()
+    elif action == "resume":
+        q.resume()
+    elif action == "run-now":
+        q.run_now()
+    else:
+        n = q.store.delete_tasks(["done", "cancelled", "failed"])
+        q.log(f"清理了 {n} 条已结束的任务")
+    return q.snapshot(10 ** 9)
+
+
+@router.post("/queue/tasks/{task_id}/{action}")
+def task_action(task_id: int, action: Literal["cancel", "retry"]):
+    q = get_queue()
+    (q.cancel if action == "cancel" else q.retry)(task_id)
+    return q.snapshot(10 ** 9)
 
 
 # ── 抓取归库 ──────────────────────────────────────────────────
@@ -151,26 +171,38 @@ class BuildReq(BaseModel):
     rebuild_from: Optional[str] = None
 
 
+def run_build(mode: str, log: Callable[[str], None], limit: Optional[int] = None,
+              rebuild_from: Optional[str] = None) -> dict:
+    """归库主体（不加锁；调用方负责 pipeline_lock）。mode=auto：有 LLM key 用 LLM，否则纯规则。"""
+    from agents import ingest_pipeline
+    from infra.ocr import ocr_image
+    d = get_deps()
+    if mode == "auto":
+        mode = "llm" if d.llm is not None else "rule"
+    if rebuild_from:
+        log(f"回退 {d.store.rollback_status(rebuild_from)} 篇帖子到 {rebuild_from} 之前")
+    ctx = ingest_pipeline.Ctx(store=d.store, policies=d.policies, normalizer=d.normalizer, llm=d.llm,
+                              emb=d.emb, vector=d.vector, ocr_fn=ocr_image, chunk_mode=mode,
+                              system_prompt=settings.prompt("chunker_v1.md"))
+    log(f"开始归库（{'LLM 切块' if mode == 'llm' else '纯规则切块'}）")
+    r = ingest_pipeline.run(ctx, limit, on_progress=log)
+    r["status"] = d.store.status_counts()
+    r["chunk_tokens"] = d.store.chunk_token_stats(ctx.version)
+    return r
+
+
 @router.post("/build")
 def start_build(req: BuildReq):
+    from agents.scrape_queue import pipeline_lock
     d0 = get_deps()
     if req.mode == "llm" and d0.llm is None:
         raise HTTPException(400, "未配置 LLM_API_KEY，请改用「纯规则」模式或先在 .env 里填 key")
+    if pipeline_lock.locked():
+        raise HTTPException(409, "抓取队列正在跑一轮（含自动归库），请稍后再试")
 
     def fn(job: Job) -> dict:
-        from agents import ingest_pipeline
-        from infra.ocr import ocr_image
-        d = get_deps()
-        if req.rebuild_from:
-            job.log(f"回退 {d.store.rollback_status(req.rebuild_from)} 篇帖子到 {req.rebuild_from} 之前")
-        ctx = ingest_pipeline.Ctx(store=d.store, policies=d.policies, normalizer=d.normalizer, llm=d.llm,
-                                  emb=d.emb, vector=d.vector, ocr_fn=ocr_image, chunk_mode=req.mode,
-                                  system_prompt=settings.prompt("chunker_v1.md"))
-        job.log(f"开始归库（{'LLM 切块' if req.mode == 'llm' else '纯规则切块'}）")
-        r = ingest_pipeline.run(ctx, req.limit, on_progress=job.log)
-        r["status"] = d.store.status_counts()
-        r["chunk_tokens"] = d.store.chunk_token_stats(ctx.version)
-        return r
+        with pipeline_lock:
+            return run_build(req.mode, job.log, req.limit, req.rebuild_from)
 
     return _start("build", fn).view()
 

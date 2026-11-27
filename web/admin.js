@@ -31,8 +31,6 @@
     cfg = await api("/api/admin/config");
     pool = cfg.keywords;
     renderTransfer();
-    $("#limit").value = Math.min(20, cfg.per_run_limit);
-    $("#perKw").value = cfg.per_keyword;
     $("#scrapeHint").textContent = `每篇间隔 ${cfg.delay_seconds.join("–")} 秒；登录态保存在 ${cfg.profile_dir}`;
     if (!cfg.llm_configured) {
       document.querySelector('input[name=mode][value=rule]').checked = true;
@@ -40,12 +38,12 @@
     }
     renderStats(cfg.status);
     const sel = $("#fStatus");
-    sel.innerHTML = `<option value="">全部状态</option>` + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+    if (!sel.options.length || sel.options.length < 2)
+      sel.innerHTML = `<option value="">全部状态</option>` + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   }
 
-  // job polling
+  // 归库任务轮询（抓取改由队列负责）
   let polling = null, seen = 0, jobId = null;
-  function setBusy(b) { $("#btnBuild").disabled = b; if (b) $("#btnScrape").disabled = true; else renderTransfer(); }
   async function poll() {
     const j = await api(`/api/admin/job?since=${seen}`).catch(() => null);
     if (!j) { clearInterval(polling); polling = null; return; }
@@ -56,64 +54,66 @@
       el.scrollTop = el.scrollHeight;
       seen = j.n_logs;
     }
-    const kind = j.kind === "scrape" ? "抓取" : "归库";
-    $("#jobState").textContent = j.running ? `${kind}进行中… ${j.elapsed}s` : (j.error ? `${kind}失败` : `${kind}完成，用时 ${j.elapsed}s`);
-    setBusy(j.running);
-    if (j.running && j.kind === "scrape") $("#scrapeCard").classList.add("running");
+    $("#jobState").textContent = j.running ? `归库进行中… ${j.elapsed}s` : (j.error ? "归库失败" : `归库完成，用时 ${j.elapsed}s`);
+    $("#btnBuild").disabled = j.running;
     if (!j.running) {
       clearInterval(polling); polling = null;
-      if (j.kind === "scrape" && $("#scrapeCard").classList.contains("running")) {
-        $("#scrapeCard").classList.remove("running");
-        finished = true;                       // 抓取完毕：左栏整体置灰，右侧对应关键词变灰
-        await loadConfig();
-      }
       if (j.result && j.result.status) renderStats(j.result.status);
-      if (j.kind === "build" && j.result) renderBuild(j.result);
-      if (j.kind === "scrape" && j.result) loadPosts();
+      if (j.result) renderBuild(j.result);
     }
   }
   function startPolling() { if (!polling) polling = setInterval(poll, 1000); poll(); }
 
-  // ① scrape：关键词穿梭框
-  let pool = [];            // [{keyword, scraped, last_run, found, new}]
-  let left = [];            // 本次抓取的关键词
-  let finished = false;     // 本批已抓完 → 左栏置灰
+  // ① 关键词穿梭框 + 抓取队列
+  let pool = [];            // [{keyword, scraped, queued, last_run, found, new}]
+  let left = [];            // 左栏关键词
+  let batch = false;        // true = 左栏是已入队的一批（显示实时状态）
+  let finished = false;     // 这一批全部结束 → 左栏置灰
+  let tasks = [];           // 队列任务
   const selL = new Set(), selR = new Set();
-  const info = (k) => pool.find((p) => p.keyword === k) || { keyword: k, scraped: false };
+  const TASK = { queued: "排队中", running: "抓取中", done: "完成", failed: "失败", cancelled: "已取消" };
+  const lastTask = (k) => [...tasks].reverse().find((t) => t.keyword === k);
+  const isActive = (k) => tasks.some((t) => t.keyword === k && (t.status === "queued" || t.status === "running"));
 
-  function resetFinished() {
-    if (finished) { finished = false; left = []; selL.clear(); }
-  }
+  function startDraft() { if (batch) { batch = false; finished = false; left = []; selL.clear(); } }
   function moveToLeft(keys) {
-    resetFinished();
-    keys.forEach((k) => { if (!left.includes(k)) left.push(k); });
+    startDraft();
+    keys.forEach((k) => { if (!left.includes(k) && !isActive(k)) left.push(k); });
     selR.clear(); renderTransfer();
   }
   function moveToRight(keys) {
-    if (finished) return;
+    if (batch) return;
     left = left.filter((k) => !keys.includes(k));
     selL.clear(); renderTransfer();
   }
   function renderTransfer() {
+    if (batch) finished = left.length > 0 && left.every((k) => { const t = lastTask(k); return t && !["queued", "running"].includes(t.status); });
     $("#leftCol").classList.toggle("finished", finished);
+    $("#leftCol").querySelector(".tf-head strong").textContent = batch ? "本批抓取" : "待入队";
     $("#leftList").innerHTML = left.length ? left.map((k) => {
-      const i = info(k);
-      const st = finished ? (i.scraped ? `✓ 搜到 ${i.found} · 新增累计 ${i.new}` : "未执行（达到上限）") : "";
+      let st = "";
+      if (batch) {
+        const t = lastTask(k);
+        st = !t ? "" : t.status === "done" ? `✓ 搜到 ${t.found} · 新增 ${t.new}` : TASK[t.status] + (t.new ? ` · 已新增 ${t.new}` : "");
+      }
       return `<li data-k="${esc(k)}" class="${selL.has(k) ? "sel" : ""}">${esc(k)}${st ? `<span class="state">${st}</span>` : ""}</li>`;
     }).join("") : `<li class="tf-empty">从右侧选择未抓取的关键词 ◀</li>`;
-    const right = pool.filter((p) => !left.includes(p.keyword) || finished);
-    const todo = right.filter((p) => !p.scraped), done = right.filter((p) => p.scraped);
-    $("#rightList").innerHTML = [...todo, ...done].map((p) => p.scraped
-      ? `<li class="done" data-k="${esc(p.keyword)}">${esc(p.keyword)}<span class="meta">${esc(p.last_run)} · 新增 ${p.new}</span><button class="redo" type="button">重抓</button></li>`
-      : `<li data-k="${esc(p.keyword)}" class="${selR.has(p.keyword) ? "sel" : ""}">${esc(p.keyword)}</li>`).join("")
-      || `<li class="tf-empty">关键词池为空</li>`;
-    $("#leftCount").textContent = finished ? "" : `${left.length} 个`;
-    $("#rightCount").textContent = `未抓取 ${todo.length} · 已抓取 ${done.length}`;
-    $("#btnScrape").disabled = !left.length || finished || !!polling;
-    $("#btnScrape").textContent = finished ? "本批已完成，换一批关键词" : `发起抓取（${left.length} 个关键词）`;
+    const right = pool.filter((p) => batch || !left.includes(p.keyword));
+    const queued = right.filter((p) => isActive(p.keyword));
+    const todo = right.filter((p) => !p.scraped && !isActive(p.keyword));
+    const done = right.filter((p) => p.scraped && !isActive(p.keyword));
+    $("#rightList").innerHTML = [
+      ...todo.map((p) => `<li data-k="${esc(p.keyword)}" class="${selR.has(p.keyword) ? "sel" : ""}">${esc(p.keyword)}</li>`),
+      ...queued.map((p) => `<li class="queued" data-k="${esc(p.keyword)}">${esc(p.keyword)}<span class="tag">${TASK[lastTask(p.keyword).status]}</span></li>`),
+      ...done.map((p) => `<li class="done" data-k="${esc(p.keyword)}">${esc(p.keyword)}<span class="meta">${esc(p.last_run || "")} · 新增 ${p.new}</span><button class="redo" type="button">重抓</button></li>`),
+    ].join("") || `<li class="tf-empty">关键词池为空</li>`;
+    $("#leftCount").textContent = batch ? "" : `${left.length} 个`;
+    $("#rightCount").textContent = `未抓取 ${todo.length} · 排队 ${queued.length} · 已抓取 ${done.length}`;
+    $("#btnScrape").disabled = batch || !left.length;
+    $("#btnScrape").textContent = batch ? (finished ? "本批已完成，从右侧选新关键词" : "本批已入队，进度见下方队列") : `加入抓取队列（${left.length} 个关键词）`;
   }
   $("#leftList").addEventListener("click", (e) => {
-    const li = e.target.closest("li[data-k]"); if (!li || finished) return;
+    const li = e.target.closest("li[data-k]"); if (!li || batch) return;
     const k = li.dataset.k; selL.has(k) ? selL.delete(k) : selL.add(k); li.classList.toggle("sel", selL.has(k));
   });
   $("#leftList").addEventListener("dblclick", (e) => {
@@ -122,17 +122,18 @@
   $("#rightList").addEventListener("click", (e) => {
     const li = e.target.closest("li[data-k]"); if (!li) return;
     if (e.target.classList.contains("redo")) { moveToLeft([li.dataset.k]); return; }
-    if (li.classList.contains("done")) return;
+    if (li.classList.contains("done") || li.classList.contains("queued")) return;
     const k = li.dataset.k; selR.has(k) ? selR.delete(k) : selR.add(k); li.classList.toggle("sel", selR.has(k));
   });
   $("#rightList").addEventListener("dblclick", (e) => {
-    const li = e.target.closest("li[data-k]"); if (li && !li.classList.contains("done")) moveToLeft([li.dataset.k]);
+    const li = e.target.closest("li[data-k]");
+    if (li && !li.classList.contains("done") && !li.classList.contains("queued")) moveToLeft([li.dataset.k]);
   });
   $("#btnToLeft").addEventListener("click", () => moveToLeft([...selR]));
   $("#btnToRight").addEventListener("click", () => moveToRight([...selL]));
-  $("#btnClearLeft").addEventListener("click", () => { finished = false; left = []; selL.clear(); renderTransfer(); });
+  $("#btnClearLeft").addEventListener("click", () => { batch = false; finished = false; left = []; selL.clear(); renderTransfer(); });
   $("#btnAllToLeft").addEventListener("click", () =>
-    moveToLeft(pool.filter((p) => !p.scraped && !left.includes(p.keyword)).map((p) => p.keyword)));
+    moveToLeft(pool.filter((p) => !p.scraped && !isActive(p.keyword) && !left.includes(p.keyword)).map((p) => p.keyword)));
   $("#newKw").addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     const k = e.target.value.trim(); if (!k) return;
@@ -141,14 +142,66 @@
   });
 
   $("#btnScrape").addEventListener("click", async () => {
-    if (!left.length || finished) return;
+    if (batch || !left.length) return;
     try {
-      await post("/api/admin/scrape", { keywords: left, limit: +$("#limit").value, per_keyword: +$("#perKw").value,
-        headless: !$("#showBrowser").checked, ocr: $("#doOcr").checked });
-      $("#scrapeCard").classList.add("running");
-      seen = 0; jobId = null; startPolling();
-    } catch (e) { $("#jobState").textContent = "无法开始：" + e.message; }
+      const r = await post("/api/admin/queue/enqueue", { keywords: left });
+      batch = true; selL.clear();
+      applyQueue(r);
+      $("#scrapeHint").textContent = `已加入队列 ${r.added} 个关键词`;
+    } catch (e) { $("#scrapeHint").textContent = "入队失败：" + e.message; }
   });
+
+  // 队列面板
+  let qseen = 0, qSettingsLoaded = false, doneSig = "", taskSig = null;
+  const QSTATE = { idle: "空闲", running: "运行中", waiting: "等待下一轮", paused: "已暂停" };
+  function applyQueue(q) {
+    tasks = q.tasks;
+    const st = q.state;
+    $("#qState").textContent = QSTATE[st] || st;
+    $("#qState").className = "qstate " + st;
+    const pending = tasks.filter((t) => t.status === "queued").length;
+    $("#qDetail").textContent = st === "running" ? `正在抓「${q.current || "…"}」，排队 ${pending}`
+      : st === "waiting" ? `下一轮 ${q.next_round_at}，排队 ${pending}`
+      : st === "paused" ? (q.settings.pause_reason || "") + `（排队 ${pending}）` : `排队 ${pending}`;
+    $("#btnPause").textContent = q.settings.paused ? "继续" : "暂停";
+    if (!qSettingsLoaded) {
+      const s = q.settings; qSettingsLoaded = true;
+      $("#qRound").value = s.round_limit; $("#qPerKw").value = s.per_keyword; $("#qInterval").value = s.interval_minutes;
+      $("#qShow").checked = !s.headless; $("#qOcr").checked = s.ocr; $("#qBuild").checked = s.auto_build; $("#qMode").value = s.build_mode;
+    }
+    $("#taskRows").innerHTML = [...tasks].reverse().map((t) => `
+      <tr><td>${t.id}</td><td>${esc(t.keyword)}</td><td><span class="badge ${t.status}">${TASK[t.status]}</span></td>
+      <td>${t.found || ""}</td><td>${t.new || ""}</td><td>${t.rounds || ""}</td><td>${esc(t.created_at || "")}</td><td>${esc(t.finished_at || "")}</td>
+      <td class="hint">${esc(t.note)}</td>
+      <td>${t.status === "queued" ? `<button class="act" data-id="${t.id}" data-a="cancel">取消</button>`
+        : ["failed", "cancelled", "done"].includes(t.status) ? `<button class="act" data-id="${t.id}" data-a="retry">${t.status === "done" ? "再抓一次" : "重试"}</button>` : ""}</td></tr>`).join("")
+      || `<tr><td colspan="10" class="hint">队列为空。上方选好关键词后点「加入抓取队列」。</td></tr>`;
+    if (q.logs && q.logs.length) {
+      const el = $("#qLog"); el.textContent += q.logs.join("\n") + "\n"; el.scrollTop = el.scrollHeight;
+    }
+    if (q.n_logs !== undefined && q.logs) qseen = q.n_logs;
+    const sig = tasks.filter((t) => t.status === "done").map((t) => t.id + ":" + t.new).join(",");
+    if (sig !== doneSig) { const first = doneSig === ""; doneSig = sig; if (!first) loadConfig(); }
+    // 只在任务状态变化时重绘穿梭框，避免轮询打断用户的点选 / 双击
+    const tsig = tasks.map((t) => `${t.id}:${t.status}:${t.new}`).join(",");
+    if (tsig !== taskSig) { taskSig = tsig; renderTransfer(); }
+  }
+  async function pollQueue() {
+    const q = await api(`/api/admin/queue?since=${qseen}`).catch(() => null);
+    if (q) applyQueue(q);
+  }
+  const qAction = async (path) => { try { applyQueue(await post("/api/admin/queue/" + path, {})); } catch (e) { $("#qDetail").textContent = e.message; } };
+  $("#btnPause").addEventListener("click", () => qAction($("#btnPause").textContent === "继续" ? "resume" : "pause"));
+  $("#btnRunNow").addEventListener("click", () => qAction("run-now"));
+  $("#btnClearDone").addEventListener("click", () => qAction("clear"));
+  $("#taskRows").addEventListener("click", (e) => {
+    const b = e.target.closest("button.act"); if (b) qAction(`tasks/${b.dataset.id}/${b.dataset.a}`);
+  });
+  const saveSettings = () => post("/api/admin/queue/settings", {
+    round_limit: +$("#qRound").value, per_keyword: +$("#qPerKw").value, interval_minutes: +$("#qInterval").value,
+    headless: !$("#qShow").checked, ocr: $("#qOcr").checked, auto_build: $("#qBuild").checked, build_mode: $("#qMode").value,
+  }).then(() => ($("#qDetail").textContent = "设置已保存")).catch((e) => ($("#qDetail").textContent = e.message));
+  ["#qRound", "#qPerKw", "#qInterval", "#qShow", "#qOcr", "#qBuild", "#qMode"].forEach((id) => $(id).addEventListener("change", saveSettings));
 
   // ② results
   async function loadPosts() {
@@ -224,5 +277,6 @@
       <p class="hint">切块 token：${t.n || 0} 篇缓存，平均输入 ${Math.round(t.avg_prompt || 0)} / 输出 ${Math.round(t.avg_completion || 0)}。出错或待人工的帖子可在「查看抓取结果」按状态筛选查看原因。</p>`;
   }
 
-  loadConfig().then(startPolling).catch((e) => ($("#jobState").textContent = "加载失败：" + e.message));
+  loadConfig().then(() => { startPolling(); pollQueue(); setInterval(pollQueue, 2000); })
+    .catch((e) => ($("#jobState").textContent = "加载失败：" + e.message));
 })();
