@@ -36,18 +36,31 @@ class BgeReranker:
         return [float(x) for x in (s.tolist() if hasattr(s, "tolist") else [s])]
 
 
+class LazyBgeReranker:
+    """第一次真正重排时才加载 bge（约 2GB），避免只用抓取/入库功能时也触发下载。"""
+
+    def __init__(self):
+        self._impl: Reranker | None = None
+
+    def score(self, query: str, docs: list[str]) -> list[float]:
+        if self._impl is None:
+            try:
+                self._impl = BgeReranker()
+            except Exception as e:  # pragma: no cover
+                log.warning("reranker 不可用，跳过重排：%s", e)
+                self._impl = NoopReranker()
+        return self._impl.score(query, docs)
+
+    @property
+    def is_noop(self) -> bool:
+        return isinstance(self._impl, NoopReranker)
+
+
 _default = None
 
 
 def get_reranker() -> Reranker:
     global _default
     if _default is None:
-        if settings.use_local_models():
-            try:
-                _default = BgeReranker()
-            except Exception as e:  # pragma: no cover
-                log.warning("reranker 不可用，跳过重排：%s", e)
-                _default = NoopReranker()
-        else:
-            _default = NoopReranker()
+        _default = LazyBgeReranker() if settings.use_local_models() else NoopReranker()
     return _default

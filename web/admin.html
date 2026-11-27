@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>面筋 · 测试控制台</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+<main class="wrap admin">
+  <header class="admin-head">
+    <div>
+      <h1>面筋 · 测试控制台</h1>
+      <p class="slogan">抓取层：发起抓取 → 查看抓取结果 → 抓取归库</p>
+    </div>
+    <a class="back" href="/">← 回到搜索页</a>
+  </header>
+
+  <section class="card">
+    <div class="stat-row" id="stats"></div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="scrape">① 发起抓取</button>
+    <button class="tab" data-tab="results">② 查看抓取结果</button>
+    <button class="tab" data-tab="build">③ 抓取归库</button>
+  </nav>
+
+  <!-- ① 发起抓取 -->
+  <section class="pane" id="pane-scrape">
+    <div class="card">
+      <label class="lbl">关键词（每行一个，默认来自 config/keywords.yaml）</label>
+      <textarea id="kw" rows="7"></textarea>
+      <div class="row">
+        <label>本次上限 <input id="limit" type="number" min="1" max="200" value="20"> 篇</label>
+        <label>每个关键词取 <input id="perKw" type="number" min="1" max="50" value="20"> 条</label>
+        <label class="chk"><input id="showBrowser" type="checkbox" checked> 显示浏览器（首次需扫码登录）</label>
+        <label class="chk"><input id="doOcr" type="checkbox" checked> 抓完自动本地 OCR</label>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnScrape">发起抓取</button>
+        <span class="hint" id="scrapeHint"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ② 查看抓取结果 -->
+  <section class="pane" id="pane-results" hidden>
+    <div class="card">
+      <div class="row">
+        <select id="fStatus"><option value="">全部状态</option></select>
+        <input id="fQ" type="search" placeholder="按标题 / 正文 / 关键词筛选">
+        <button id="btnRefresh">刷新</button>
+        <span class="hint" id="resultCount"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>标题</th><th>关键词</th><th>发布</th><th>抓取</th><th>图</th><th>状态</th><th>事件</th></tr></thead>
+          <tbody id="postRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card" id="detail" hidden></div>
+  </section>
+
+  <!-- ③ 抓取归库 -->
+  <section class="pane" id="pane-build" hidden>
+    <div class="card">
+      <p class="hint">把已抓取的帖子依次跑过：OCR → 规范原文（含去转载）→ 切块 → 校验 → 归一/聚类/画像 → 建索引。只处理还没走完的帖子，可以反复点。</p>
+      <div class="row">
+        <label class="chk"><input type="radio" name="mode" value="llm" checked> LLM 切块</label>
+        <label class="chk"><input type="radio" name="mode" value="rule"> 纯规则切块（无需 API key）</label>
+        <label>每阶段最多 <input id="bLimit" type="number" min="1" placeholder="不限"> 篇</label>
+        <label>重跑自 <select id="rebuild">
+          <option value="">不重跑</option>
+          <option value="canonical">规范原文</option>
+          <option value="chunked">切块</option>
+          <option value="validated">校验</option>
+          <option value="indexed">索引</option>
+        </select></label>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnBuild">开始归库</button>
+        <span class="hint" id="buildHint"></span>
+      </div>
+      <div id="buildResult"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row between">
+      <strong>任务日志</strong>
+      <span class="hint" id="jobState">暂无任务</span>
+    </div>
+    <pre id="log" class="log"></pre>
+  </section>
+</main>
+<dialog id="modal"><div id="modalBody"></div><form method="dialog"><button>关闭</button></form></dialog>
+<script src="/static/admin.js"></script>
+</body>
+</html>

@@ -47,7 +47,7 @@ def retrieve(query: str, where: dict, vector, bm25, reranker, emb, policy: Retri
         return []
     docs = [texts.get(i, "") for i, _ in top]
     scores = reranker.score(query, docs)
-    real_reranker = type(reranker).__name__ != "NoopReranker"
+    real_reranker = type(reranker).__name__ != "NoopReranker" and not getattr(reranker, "is_noop", False)
     ranked = sorted(zip(top, scores), key=lambda x: -x[1])
     out = []
     for (i, _), s in ranked:

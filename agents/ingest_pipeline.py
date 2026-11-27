@@ -163,14 +163,18 @@ STAGES = [
 ]
 
 
-def run(ctx: Ctx, limit: Optional[int] = None, stages: Optional[list[str]] = None) -> dict:
+def run(ctx: Ctx, limit: Optional[int] = None, stages: Optional[list[str]] = None,
+        on_progress: Callable[[str], None] = lambda m: None) -> dict:
     stats: dict[str, dict[str, int]] = {}
     tracer.new("ingest")
     for stage in STAGES:
         if stages and stage.name not in stages:
             continue
         st = stats.setdefault(stage.name, {"ok": 0, "diverted": 0, "error": 0})
-        for post in ctx.store.posts_in_status(stage.input_status, limit):
+        todo = ctx.store.posts_in_status(stage.input_status, limit)
+        if todo:
+            on_progress(f"▶ 阶段 {stage.name}：{len(todo)} 篇")
+        for post in todo:
             with tracer.span(stage.name, post_id=post.post_id):
                 try:
                     out = stage.run(ctx, post)
@@ -179,8 +183,10 @@ def run(ctx: Ctx, limit: Optional[int] = None, stages: Optional[list[str]] = Non
                         st["ok"] += 1
                     else:
                         st["diverted"] += 1
+                        on_progress(f"  {post.post_id} → {out}（{ctx.store.get_post(post.post_id).error[:60]}）")
                 except Exception as e:
                     log.exception("阶段 %s 失败：%s", stage.name, post.post_id)
+                    on_progress(f"  ✗ {post.post_id} {stage.name} 失败：{e}")
                     ctx.store.set_error(post.post_id, stage.name, e)
                     st["error"] += 1
     tracer.current.dump(settings.data_dir() / "traces" / "ingest.jsonl")
@@ -224,7 +230,9 @@ def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: b
             for kw in keywords:
                 if new >= limit:
                     break
-                for hit in search_posts(page, kw, per_keyword):
+                hits = search_posts(page, kw, per_keyword)
+                on_progress(f"🔍 搜索「{kw}」得到 {len(hits)} 条")
+                for hit in hits:
                     if new >= limit:
                         break
                     if store.has_post(hit.post_id):
