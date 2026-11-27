@@ -1,0 +1,163 @@
+"""数据库表定义（SQLModel = 表结构 + Pydantic 校验）。见技术方案 §3.1。
+
+注意：本文件只定义结构，不做任何 IO。连接与读写在 infra/db.py。
+"""
+from __future__ import annotations
+
+from pydantic import NaiveDatetime
+from typing import Optional
+
+from sqlmodel import Field, SQLModel
+
+
+class PostStatus:
+    """帖子处理状态机（§3.3）。每个阶段只处理上一状态的帖子。"""
+    SCRAPED = "scraped"
+    OCR_DONE = "ocr_done"
+    CANONICAL = "canonical"
+    CHUNKED = "chunked"
+    VALIDATED = "validated"
+    CONSOLIDATED = "consolidated"
+    INDEXED = "indexed"
+    ARCHIVED = "archived"   # 非面试记录 / 重复转载
+    REVIEW = "review"       # 校验失败进人工队列
+    ERROR = "error"
+
+    ORDER = [SCRAPED, OCR_DONE, CANONICAL, CHUNKED, VALIDATED, CONSOLIDATED, INDEXED]
+
+
+# ── ② Memory：原始数据 ─────────────────────────────────────────
+
+class Post(SQLModel, table=True):
+    __tablename__ = "posts"
+    post_id: str = Field(primary_key=True)
+    url: str = ""
+    title: str = ""
+    body: str = ""
+    tags: str = "[]"                    # JSON 数组
+    author_id: str = ""
+    publish_time: Optional[NaiveDatetime] = None
+    crawl_time: Optional[NaiveDatetime] = None
+    like_count: int = 0
+    collect_count: int = 0
+    comment_count: int = 0
+    simhash: str = ""
+    status: str = PostStatus.SCRAPED
+    pipeline_version: str = ""
+    error: str = ""
+    keyword: str = ""                   # 抓取时使用的关键词（便于追溯）
+
+
+class Image(SQLModel, table=True):
+    __tablename__ = "images"
+    post_id: str = Field(primary_key=True)
+    idx: int = Field(primary_key=True)
+    path: str = ""
+    url: str = ""
+    width: int = 0
+    height: int = 0
+    skipped: bool = False               # 头像/图标等被 OCR 过滤
+
+
+class OcrLine(SQLModel, table=True):
+    __tablename__ = "ocr_lines"
+    post_id: str = Field(primary_key=True)
+    img_idx: int = Field(primary_key=True)
+    line_no: int = Field(primary_key=True)
+    text: str = ""
+    x0: float = 0
+    y0: float = 0
+    x1: float = 0
+    y1: float = 0
+    conf: float = 0
+
+
+class CanonicalDocRow(SQLModel, table=True):
+    __tablename__ = "canonical_docs"
+    post_id: str = Field(primary_key=True)
+    text: str = ""                      # 规范原文，生成后只读
+    line_map: str = "[]"                # JSON：每一行 → 来源
+    text_hash: str = ""
+
+
+# ── ③ Memory Core：情景层 ─────────────────────────────────────
+
+class Event(SQLModel, table=True):
+    __tablename__ = "events"
+    event_id: str = Field(primary_key=True)   # {post_id}-E{n}
+    post_id: str = Field(index=True)
+    seq: int = 0
+    company_raw: Optional[str] = None
+    company_id: Optional[str] = Field(default=None, index=True)
+    role_raw: Optional[str] = None
+    role_id: Optional[str] = Field(default=None, index=True)
+    level: str = "未披露"
+    round: Optional[str] = None
+    duration: Optional[str] = None
+    outcome: str = "未披露"
+    outcome_src: str = "未披露"
+    background_text: Optional[str] = None
+    background_src: str = "未披露"
+    line_start: int = 0
+    line_end: int = 0
+
+
+class Question(SQLModel, table=True):
+    __tablename__ = "questions"
+    qid: str = Field(primary_key=True)        # {event_id}-Q{n}
+    event_id: str = Field(index=True)
+    post_id: str = Field(index=True)
+    seq: int = 0
+    original_no: Optional[str] = None
+    text: str = ""                            # 程序截取的逐字原文
+    line_start: int = 0
+    line_end: int = 0
+    note_text: Optional[str] = None
+    follow_up_of: Optional[str] = None
+    relation: str = "无"
+    is_meta: bool = False
+    cluster_id: Optional[str] = Field(default=None, index=True)
+
+
+# ── ③ Memory Core：归一层与语义层 ─────────────────────────────
+
+class Cluster(SQLModel, table=True):
+    __tablename__ = "clusters"
+    cluster_id: str = Field(primary_key=True)
+    centroid: bytes = b""
+    size: int = 0
+    representative_qid: str = ""
+    updated_at: Optional[NaiveDatetime] = None
+
+
+class Profile(SQLModel, table=True):
+    __tablename__ = "profiles"
+    company_id: str = Field(primary_key=True)
+    role_id: str = Field(primary_key=True)
+    n_posts: int = 0
+    n_offer: int = 0
+    n_fail: int = 0
+    rounds: str = "{}"
+    durations: str = "{}"
+    top_clusters: str = "[]"
+    updated_at: Optional[NaiveDatetime] = None
+
+
+class ChunkCache(SQLModel, table=True):
+    """LLM 切块结果离线缓存（PRD §8.3-5）：按 pipeline 版本缓存，prompt 升级时整批重跑。"""
+    __tablename__ = "chunk_cache"
+    post_id: str = Field(primary_key=True)
+    pipeline_version: str = Field(primary_key=True)
+    result_json: str = ""
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    created_at: Optional[NaiveDatetime] = None
+
+
+class ReviewItem(SQLModel, table=True):
+    __tablename__ = "review_queue"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    post_id: str = Field(index=True)
+    reason: str = ""
+    payload: str = ""
+    created_at: Optional[NaiveDatetime] = None

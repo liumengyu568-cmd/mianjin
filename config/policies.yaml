@@ -1,0 +1,40 @@
+pipeline_version: "chunk-v1"
+scrape:
+  per_run_limit: 50
+  per_keyword: 20
+  delay_seconds: [2, 5]
+ocr:
+  min_width: 200
+  min_height: 200
+  min_kb: 10
+dedup:
+  simhash_distance: 3
+chunk:
+  max_lines_per_call: 200
+  retry: 1
+  min_coverage: 0.8
+cluster:
+  sim_threshold: 0.85
+retrieve:
+  k: 50
+  rerank_top: 20
+  rrf_k: 60
+judge:
+  min_posts: 3          # 【待定】
+  too_broad_posts: 30   # 【待定】
+relax:
+  max_rounds: 2
+  ladder: [role_synonyms, drop_level, widen_time]
+answer:
+  max_posts_in_context: 15
+  retry: 1
+# 规则预切正则（core_prechunk 使用）
+prechunk_patterns:
+  round: '^\s*(一|二|三|四|终|HR|hr|Hr|交叉|主管|leader|Leader)\s*面'
+  duration: '(\d+)\s*(min|mins|分钟|minutes)'
+  qno: '^\s*(?:(\d{1,2})\s*[、.．)）]|[Qq](\d{1,2})\b)'
+  background: '(个人\s*bg|背景|bg\s*[:：])'
+  meta: '(自我介绍|反问)'
+  follow_signal: '(你提到|如上|深挖|追问|接着问)'
+  note: '[（(][^）)]{4,}[）)]'
+  outcome: '(已\s*offer|oc|OC|被挂|挂了|凉了|通过)'
