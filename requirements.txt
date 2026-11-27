@@ -1,0 +1,25 @@
+# 核心
+sqlmodel
+pydantic>=2
+pyyaml
+python-dotenv
+jieba
+rank_bm25
+simhash
+numpy
+openai
+httpx
+fastapi
+uvicorn
+sse-starlette
+pytest
+# 抓取 / OCR（本地，不调用模型 API）
+playwright
+pillow
+paddlepaddle
+paddleocr
+# easyocr            # 可选：PaddleOCR 不可用时的回退
+# 检索模型（本地，ModelScope 下载）
+chromadb
+sentence-transformers
+modelscope

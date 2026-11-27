@@ -1,0 +1,68 @@
+# 面筋 · 快来烤出属于你的面筋！
+
+从小红书面经里检索真实面试问题：一页是**逐字保留原文**的帖子原文页，一页是每条结论都带出处的面经总结。
+设计文档见 `docs/面筋_PRD_V1.0.md`、`docs/面筋_技术方案_V1.0.md`。
+
+## 快速开始
+
+```bash
+cd mianjin
+uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼容接口）
+.venv/bin/python -m pytest    # 全部单测（不调用任何 API）
+```
+
+不抓取、不填 key 也能先看效果（用两篇 Kimi 样例 + 录制好的切块结果）：
+
+```bash
+.venv/bin/python scripts/seed_demo.py
+.venv/bin/python scripts/run_server.py     # → http://127.0.0.1:8000
+```
+
+## 真实数据流程
+
+```bash
+# ① 抓取 + 本地 OCR（首次加 --no-headless 扫码登录，登录态存在 ~/.xhs_browser_profile/）
+.venv/bin/python scripts/run_scrape.py --limit 20 --no-headless
+# ②③ 规范原文 → 规则预切 → LLM 切块 → 校验 → 归一/聚类/画像 → 索引
+.venv/bin/python scripts/run_build.py              # 加 --rule 走纯规则切块（无需 key）
+# prompt 升级后回退重跑
+.venv/bin/python scripts/run_build.py --rebuild-from chunked
+# ④ 启动搜索
+.venv/bin/python scripts/run_server.py
+# 评测：先用 label_tool 生成 30 篇金标模板并人工修正，再出指标表
+.venv/bin/python scripts/label_tool.py --sample 30
+.venv/bin/python eval/report.py                    # → eval/reports/metrics.md
+```
+
+## 架构（B 分层）
+
+```
+api → agents → skills → domain / infra        （只能自上而下调用；skills 之间不互相 import）
+```
+
+| 模块 | 编排 | 能力（skills/） | 基础设施（infra/） |
+| --- | --- | --- | --- |
+| ① 抓取 | ingest_pipeline.scrape | scrape_search、scrape_fetch | browser、ocr |
+| ② Memory | ingest_pipeline | memory_canonical | db |
+| ③ Memory Core | ingest_pipeline | core_prechunk、core_chunker、core_validator、core_normalizer、core_consolidator、core_indexer | db、vector、llm、embedder |
+| ④ Agentic RAG | rag_search_agent | rag_understand、rag_retrieve、rag_backtrack、rag_judge、rag_relax、rag_answer、rag_cite_check、rag_refine | vector、bm25、reranker、llm、tracer |
+
+## 硬约束如何落地
+
+- **抓取 / OCR 不用模型 API**：Playwright + 本地 PaddleOCR（回退 EasyOCR）。
+- **LLM 只用于离线切块和线上理解/总结**：切块只返回行号和字段，原文由程序按行号截取（`core_validator.materialize`）；切块结果按 pipeline 版本缓存在 `chunk_cache` 表。
+- **原文页逐字保留**：规范原文只做去首尾空白、合并连续空格；原文页只用检索回溯结果，不经过生成；`eval_answer.fidelity_check` 全库逐字自检。
+- **总结防编造**：模型只看到带 qid 的原文；`rag_cite_check` 校验 qid 存在、quote 与正文「」引号都是原文子串，不通过重试 1 次后删除。
+
+## 复用的开源能力
+
+参考仓库 [xhs_research_and_classify](https://github.com/jolekjoker-dot/xhs_research_and_classify)：Playwright 持久化登录、风控检测、多候选选择器、
+PaddleOCR/EasyOCR 双后端与头像过滤阈值、ModelScope 下载 gte-small-chinese 与 bge-reranker-v2-m3、RRF(k=60)、Trace/Span 追踪。
+其余：SQLModel、ChromaDB、rank_bm25 + jieba、simhash、FastAPI + sse-starlette。
+
+## 已知待办
+
+- `tests/fixtures/kimi_a.txt`、`kimi_b.txt` 是按 PRD 附录**重建的样例**，拿到真实帖子原文后替换，并更新对应 `*.chunk.json` 与 `eval/gold/chunk/`。
+- 小红书页面结构以 2026-11 为准；改版时只需改 `skills/scrape_*.py` 顶部的选择器常量。
+- 「来点果酱」只有入口与占位页，等竞对追踪机器人接口确认后接入。

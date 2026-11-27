@@ -1,0 +1,8 @@
+[
+  {"query": "Kimi 评测相关的问题", "time_range": "all",
+   "relevant_qids": ["68f30741000000000303a03d-E1-Q3", "68f30741000000000303a03d-E2-Q4", "6900a1b2000000000b0b0b0b-E1-Q3"]},
+  {"query": "Agent 和 Workflow 的区别", "time_range": "all",
+   "relevant_qids": ["68f30741000000000303a03d-E1-Q6"]},
+  {"query": "Kimi AI 产品面经", "time_range": "all",
+   "relevant_qids": ["68f30741000000000303a03d-E1-Q2", "6900a1b2000000000b0b0b0b-E1-Q2"]}
+]

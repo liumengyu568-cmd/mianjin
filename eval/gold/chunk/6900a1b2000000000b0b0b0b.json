@@ -1,0 +1,24 @@
+{
+  "doc_type": "面试记录",
+  "events": [
+    {"lines": {"start": 4, "end": 9}, "company": "Kimi", "role": "AI产品经理", "level": "实习", "round": "一面", "duration": "30分钟",
+     "outcome": "未通过", "outcome_from": "标题", "background": null, "background_lines": {"start": 1, "end": 1}, "background_from": "正文",
+     "questions": [
+      {"lines": {"start": 5, "end": 5}, "original_no": "1", "note_lines": null, "follow_up_of": null, "relation": "无", "is_meta": true},
+      {"lines": {"start": 6, "end": 6}, "original_no": "2", "note_lines": {"start": 6, "end": 6}, "follow_up_of": null, "relation": "无", "is_meta": false},
+      {"lines": {"start": 7, "end": 7}, "original_no": "3", "note_lines": null, "follow_up_of": null, "relation": "无", "is_meta": false},
+      {"lines": {"start": 7, "end": 7}, "original_no": "4", "note_lines": null, "follow_up_of": 2, "relation": "系统分析", "is_meta": false},
+      {"lines": {"start": 8, "end": 8}, "original_no": "5", "note_lines": null, "follow_up_of": 1, "relation": "原文明确", "is_meta": false},
+      {"lines": {"start": 9, "end": 9}, "original_no": "6", "note_lines": null, "follow_up_of": null, "relation": "无", "is_meta": false}
+     ]},
+    {"lines": {"start": 10, "end": 15}, "company": "Kimi", "role": "AI产品经理", "level": "实习", "round": "二面", "duration": "45min",
+     "outcome": "未通过", "outcome_from": "标题", "background": null, "background_lines": {"start": 1, "end": 1}, "background_from": "正文",
+     "questions": [
+      {"lines": {"start": 11, "end": 11}, "original_no": "1", "note_lines": null, "follow_up_of": null, "relation": "无", "is_meta": true},
+      {"lines": {"start": 12, "end": 12}, "original_no": "2", "note_lines": null, "follow_up_of": null, "relation": "无", "is_meta": false},
+      {"lines": {"start": 13, "end": 13}, "original_no": "3", "note_lines": null, "follow_up_of": null, "relation": "无", "is_meta": false},
+      {"lines": {"start": 14, "end": 14}, "original_no": "4", "note_lines": null, "follow_up_of": 2, "relation": "原文明确", "is_meta": false},
+      {"lines": {"start": 15, "end": 15}, "original_no": "5", "note_lines": null, "follow_up_of": null, "relation": "无", "is_meta": true}
+     ]}
+  ]
+}
