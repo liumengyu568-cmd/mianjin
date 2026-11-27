@@ -154,6 +154,16 @@ class ChunkCache(SQLModel, table=True):
     created_at: Optional[NaiveDatetime] = None
 
 
+class KeywordRun(SQLModel, table=True):
+    """每个搜索关键词的抓取记录：用于测试控制台区分「已抓取 / 未抓取」关键词。"""
+    __tablename__ = "keyword_runs"
+    keyword: str = Field(primary_key=True)
+    runs: int = 0
+    found: int = 0                      # 最近一次搜到的条数
+    new: int = 0                        # 累计新入库篇数
+    last_run: Optional[NaiveDatetime] = None
+
+
 class ReviewItem(SQLModel, table=True):
     __tablename__ = "review_queue"
     id: Optional[int] = Field(default=None, primary_key=True)

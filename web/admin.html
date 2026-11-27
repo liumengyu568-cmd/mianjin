@@ -29,9 +29,27 @@
 
   <!-- ① 发起抓取 -->
   <section class="pane" id="pane-scrape">
-    <div class="card">
-      <label class="lbl">关键词（每行一个，默认来自 config/keywords.yaml）</label>
-      <textarea id="kw" rows="7"></textarea>
+    <div class="card" id="scrapeCard">
+      <div class="transfer">
+        <div class="tf-col" id="leftCol">
+          <div class="tf-head"><strong>本次抓取</strong><span class="hint" id="leftCount"></span></div>
+          <ul class="tf-list" id="leftList"></ul>
+          <div class="tf-foot"><button id="btnClearLeft" type="button">清空</button></div>
+        </div>
+        <div class="tf-mid">
+          <button id="btnToLeft" type="button" title="移到本次抓取">◀</button>
+          <button id="btnToRight" type="button" title="移回关键词池">▶</button>
+        </div>
+        <div class="tf-col">
+          <div class="tf-head"><strong>关键词池</strong><span class="hint" id="rightCount"></span></div>
+          <ul class="tf-list" id="rightList"></ul>
+          <div class="tf-foot">
+            <input id="newKw" type="text" placeholder="自定义关键词，回车加入池子">
+            <button id="btnAllToLeft" type="button">未抓取的全选</button>
+          </div>
+        </div>
+      </div>
+      <p class="hint">单击勾选、双击直接移动。灰色是已抓取过的关键词（显示时间与新增篇数），点「重抓」可再次移到左侧。</p>
       <div class="row">
         <label>本次上限 <input id="limit" type="number" min="1" max="200" value="20"> 篇</label>
         <label>每个关键词取 <input id="perKw" type="number" min="1" max="50" value="20"> 条</label>

@@ -29,7 +29,8 @@
   }
   async function loadConfig() {
     cfg = await api("/api/admin/config");
-    if (!$("#kw").value) $("#kw").value = cfg.keywords.join("\n");
+    pool = cfg.keywords;
+    renderTransfer();
     $("#limit").value = Math.min(20, cfg.per_run_limit);
     $("#perKw").value = cfg.per_keyword;
     $("#scrapeHint").textContent = `每篇间隔 ${cfg.delay_seconds.join("–")} 秒；登录态保存在 ${cfg.profile_dir}`;
@@ -44,7 +45,7 @@
 
   // job polling
   let polling = null, seen = 0, jobId = null;
-  function setBusy(b) { $("#btnScrape").disabled = b; $("#btnBuild").disabled = b; }
+  function setBusy(b) { $("#btnBuild").disabled = b; if (b) $("#btnScrape").disabled = true; else renderTransfer(); }
   async function poll() {
     const j = await api(`/api/admin/job?since=${seen}`).catch(() => null);
     if (!j) { clearInterval(polling); polling = null; return; }
@@ -58,8 +59,14 @@
     const kind = j.kind === "scrape" ? "抓取" : "归库";
     $("#jobState").textContent = j.running ? `${kind}进行中… ${j.elapsed}s` : (j.error ? `${kind}失败` : `${kind}完成，用时 ${j.elapsed}s`);
     setBusy(j.running);
+    if (j.running && j.kind === "scrape") $("#scrapeCard").classList.add("running");
     if (!j.running) {
       clearInterval(polling); polling = null;
+      if (j.kind === "scrape" && $("#scrapeCard").classList.contains("running")) {
+        $("#scrapeCard").classList.remove("running");
+        finished = true;                       // 抓取完毕：左栏整体置灰，右侧对应关键词变灰
+        await loadConfig();
+      }
       if (j.result && j.result.status) renderStats(j.result.status);
       if (j.kind === "build" && j.result) renderBuild(j.result);
       if (j.kind === "scrape" && j.result) loadPosts();
@@ -67,12 +74,78 @@
   }
   function startPolling() { if (!polling) polling = setInterval(poll, 1000); poll(); }
 
-  // ① scrape
+  // ① scrape：关键词穿梭框
+  let pool = [];            // [{keyword, scraped, last_run, found, new}]
+  let left = [];            // 本次抓取的关键词
+  let finished = false;     // 本批已抓完 → 左栏置灰
+  const selL = new Set(), selR = new Set();
+  const info = (k) => pool.find((p) => p.keyword === k) || { keyword: k, scraped: false };
+
+  function resetFinished() {
+    if (finished) { finished = false; left = []; selL.clear(); }
+  }
+  function moveToLeft(keys) {
+    resetFinished();
+    keys.forEach((k) => { if (!left.includes(k)) left.push(k); });
+    selR.clear(); renderTransfer();
+  }
+  function moveToRight(keys) {
+    if (finished) return;
+    left = left.filter((k) => !keys.includes(k));
+    selL.clear(); renderTransfer();
+  }
+  function renderTransfer() {
+    $("#leftCol").classList.toggle("finished", finished);
+    $("#leftList").innerHTML = left.length ? left.map((k) => {
+      const i = info(k);
+      const st = finished ? (i.scraped ? `✓ 搜到 ${i.found} · 新增累计 ${i.new}` : "未执行（达到上限）") : "";
+      return `<li data-k="${esc(k)}" class="${selL.has(k) ? "sel" : ""}">${esc(k)}${st ? `<span class="state">${st}</span>` : ""}</li>`;
+    }).join("") : `<li class="tf-empty">从右侧选择未抓取的关键词 ◀</li>`;
+    const right = pool.filter((p) => !left.includes(p.keyword) || finished);
+    const todo = right.filter((p) => !p.scraped), done = right.filter((p) => p.scraped);
+    $("#rightList").innerHTML = [...todo, ...done].map((p) => p.scraped
+      ? `<li class="done" data-k="${esc(p.keyword)}">${esc(p.keyword)}<span class="meta">${esc(p.last_run)} · 新增 ${p.new}</span><button class="redo" type="button">重抓</button></li>`
+      : `<li data-k="${esc(p.keyword)}" class="${selR.has(p.keyword) ? "sel" : ""}">${esc(p.keyword)}</li>`).join("")
+      || `<li class="tf-empty">关键词池为空</li>`;
+    $("#leftCount").textContent = finished ? "" : `${left.length} 个`;
+    $("#rightCount").textContent = `未抓取 ${todo.length} · 已抓取 ${done.length}`;
+    $("#btnScrape").disabled = !left.length || finished || !!polling;
+    $("#btnScrape").textContent = finished ? "本批已完成，换一批关键词" : `发起抓取（${left.length} 个关键词）`;
+  }
+  $("#leftList").addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-k]"); if (!li || finished) return;
+    const k = li.dataset.k; selL.has(k) ? selL.delete(k) : selL.add(k); li.classList.toggle("sel", selL.has(k));
+  });
+  $("#leftList").addEventListener("dblclick", (e) => {
+    const li = e.target.closest("li[data-k]"); if (li) moveToRight([li.dataset.k]);
+  });
+  $("#rightList").addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-k]"); if (!li) return;
+    if (e.target.classList.contains("redo")) { moveToLeft([li.dataset.k]); return; }
+    if (li.classList.contains("done")) return;
+    const k = li.dataset.k; selR.has(k) ? selR.delete(k) : selR.add(k); li.classList.toggle("sel", selR.has(k));
+  });
+  $("#rightList").addEventListener("dblclick", (e) => {
+    const li = e.target.closest("li[data-k]"); if (li && !li.classList.contains("done")) moveToLeft([li.dataset.k]);
+  });
+  $("#btnToLeft").addEventListener("click", () => moveToLeft([...selR]));
+  $("#btnToRight").addEventListener("click", () => moveToRight([...selL]));
+  $("#btnClearLeft").addEventListener("click", () => { finished = false; left = []; selL.clear(); renderTransfer(); });
+  $("#btnAllToLeft").addEventListener("click", () =>
+    moveToLeft(pool.filter((p) => !p.scraped && !left.includes(p.keyword)).map((p) => p.keyword)));
+  $("#newKw").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const k = e.target.value.trim(); if (!k) return;
+    if (!pool.some((p) => p.keyword === k)) pool.push({ keyword: k, scraped: false });
+    e.target.value = ""; renderTransfer();
+  });
+
   $("#btnScrape").addEventListener("click", async () => {
+    if (!left.length || finished) return;
     try {
-      const keywords = $("#kw").value.split("\n").map((s) => s.trim()).filter(Boolean);
-      await post("/api/admin/scrape", { keywords, limit: +$("#limit").value, per_keyword: +$("#perKw").value,
+      await post("/api/admin/scrape", { keywords: left, limit: +$("#limit").value, per_keyword: +$("#perKw").value,
         headless: !$("#showBrowser").checked, ocr: $("#doOcr").checked });
+      $("#scrapeCard").classList.add("running");
       seen = 0; jobId = null; startPolling();
     } catch (e) { $("#jobState").textContent = "无法开始：" + e.message; }
   });

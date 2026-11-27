@@ -95,7 +95,13 @@ def job(since: int = 0):
 def config():
     d = get_deps()
     pol = d.policies
-    return {"keywords": settings.keywords(), "per_run_limit": pol.scrape.per_run_limit,
+    runs = d.store.keyword_runs()
+    kws = settings.keywords() + [k for k in runs if k not in settings.keywords()]
+    keywords = [{"keyword": k, "scraped": k in runs,
+                 "last_run": runs[k].last_run.strftime("%m-%d %H:%M") if k in runs and runs[k].last_run else None,
+                 "found": runs[k].found if k in runs else 0, "new": runs[k].new if k in runs else 0}
+                for k in kws]
+    return {"keywords": keywords, "per_run_limit": pol.scrape.per_run_limit,
             "per_keyword": pol.scrape.per_keyword, "delay_seconds": list(pol.scrape.delay_seconds),
             "llm_configured": d.llm is not None, "status": d.store.status_counts(),
             "profile_dir": str(__import__("infra.browser", fromlist=["USER_DATA_DIR"]).USER_DATA_DIR)}

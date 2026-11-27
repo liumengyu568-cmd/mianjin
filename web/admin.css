@@ -43,3 +43,33 @@ textarea { width: 100%; resize: vertical; line-height: 1.6; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
 .kv span:nth-child(odd) { color: var(--muted); }
 .result-tbl { margin-top: 12px; }
+
+/* 关键词穿梭框 */
+.transfer { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch; }
+.tf-col { border: 1px solid var(--line); border-radius: 12px; background: #fffdf9; display: flex; flex-direction: column; min-width: 0; transition: filter .4s, opacity .4s; }
+.tf-head, .tf-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
+.tf-head { border-bottom: 1px solid var(--line); }
+.tf-foot { border-top: 1px solid var(--line); }
+.tf-foot input { flex: 1; min-width: 0; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; }
+.tf-list { list-style: none; margin: 0; padding: 6px; height: 260px; overflow: auto; }
+.tf-list li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 14px; cursor: pointer; user-select: none; }
+.tf-list li:hover { background: #fff6e8; }
+.tf-list li.sel { background: #fde9c8; }
+.tf-list li .meta { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tf-list li.done { color: #b3aa9d; cursor: default; background: #f2efea; }
+.tf-list li.done:hover { background: #f2efea; }
+.tf-list li .redo { font-size: 11px; padding: 1px 8px; }
+.tf-list li .state { font-size: 11px; color: var(--muted); margin-left: auto; }
+.tf-mid { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.tf-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 30px 0; cursor: default !important; }
+/* 抓取完毕：左栏整体置灰 */
+.tf-col.finished { filter: grayscale(1); opacity: .55; }
+.tf-col.finished .tf-head strong::after { content: " · 已完成"; font-weight: normal; }
+#scrapeCard.running .tf-col, #scrapeCard.running .tf-mid { pointer-events: none; }
+#scrapeCard.running #leftCol { box-shadow: 0 0 0 2px var(--toast) inset; }
+@media (max-width: 700px) {
+  .transfer { grid-template-columns: 1fr; }
+  .tf-mid { flex-direction: row; justify-content: center; }
+  .tf-mid button:first-child { transform: rotate(90deg); }
+  .tf-mid button:last-child { transform: rotate(90deg); }
+}

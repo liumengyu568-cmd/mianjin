@@ -9,7 +9,7 @@ from typing import Iterable, Optional
 from sqlalchemy import delete
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from domain.models import (CanonicalDocRow, ChunkCache, Cluster, Event, Image, OcrLine, Post,
+from domain.models import (CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
                            PostStatus, Profile, Question, ReviewItem)
 from domain.schemas import CanonicalDoc, LineRef, OcrLineData, RawPost
 from infra import settings
@@ -211,6 +211,21 @@ class Store:
     def all_profiles(self) -> list[Profile]:
         with self.session() as s:
             return list(s.exec(select(Profile)))
+
+    # ── keyword runs ─────────────────────────────────────────
+    def record_keyword_run(self, keyword: str, found: int, new: int) -> None:
+        with self.session() as s:
+            k = s.get(KeywordRun, keyword) or KeywordRun(keyword=keyword)
+            k.runs += 1
+            k.found = found
+            k.new += new
+            k.last_run = datetime.now()
+            s.add(k)
+            s.commit()
+
+    def keyword_runs(self) -> dict[str, KeywordRun]:
+        with self.session() as s:
+            return {k.keyword: k for k in s.exec(select(KeywordRun))}
 
     # ── review ───────────────────────────────────────────────
     def add_review(self, post_id: str, reason: str, payload: dict) -> None:

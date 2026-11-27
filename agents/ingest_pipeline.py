@@ -232,6 +232,7 @@ def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: b
                     break
                 hits = search_posts(page, kw, per_keyword)
                 on_progress(f"🔍 搜索「{kw}」得到 {len(hits)} 条")
+                kw_new = 0
                 for hit in hits:
                     if new >= limit:
                         break
@@ -245,6 +246,7 @@ def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: b
                         store.save_images(raw.post_id, [Image(post_id=raw.post_id, idx=i.idx, path=i.path, url=i.url)
                                                         for i in imgs])
                         new += 1
+                        kw_new += 1
                         on_progress(f"[{new}/{limit}] {raw.post_id} {raw.title[:30]}（{len(imgs)} 图）")
                     except BlockedError:
                         raise
@@ -252,6 +254,8 @@ def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: b
                         failed += 1
                         log.warning("抓取失败 %s: %s", hit.post_id, e)
                     time.sleep(random.uniform(*delay))
+                store.record_keyword_run(kw, len(hits), kw_new)
+                on_progress(f"✓「{kw}」完成：新增 {kw_new} 篇")
         except BlockedError as e:
             on_progress(f"⚠️ 触发风控（{e}），已停止。请加 --no-headless 手动处理验证码/登录后重跑。")
     return {"new": new, "skipped": skipped, "failed": failed}
