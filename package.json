@@ -1,0 +1,10 @@
+{
+  "name": "mianjin-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "python3 -m http.server 5173 --directory web --bind 127.0.0.1"
+  }
+}

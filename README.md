@@ -19,6 +19,19 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 .venv/bin/python scripts/run_server.py     # → http://127.0.0.1:8000
 ```
 
+## 页面
+
+`scripts/run_server.py` 启动后：
+
+| 地址 | 页面 |
+| --- | --- |
+| http://127.0.0.1:8000/ | 面筋主页（水彩手写版前端，`web/index.html` + `web/js/`），接口 `/api/v2/search`、`/api/v2/post/{id}` |
+| http://127.0.0.1:8000/admin | 测试控制台（抓取队列、查看结果、归库、人工通过） |
+| http://127.0.0.1:8000/legacy | 旧版搜索页（对照用，接口 `/api/search`） |
+
+前端说明与接口契约见 `docs/前端说明.md`；`web/config.js` 的 `mode` 改成 `demo` 可离线演示。
+前端测试：`node --test tests/*.mjs`。后端适配层在 `api/routes_v2.py`，只做格式转换，不改原文。
+
 ## 测试控制台（推荐）
 
 `scripts/run_server.py` 启动后打开 http://127.0.0.1:8000/admin：
