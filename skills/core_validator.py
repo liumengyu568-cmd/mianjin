@@ -14,7 +14,14 @@ from domain.schemas import CanonicalDoc, ChunkResult, LineSpan, ValidationIssue
 
 QNO_INLINE = re.compile(r"(?:(?<=^)|(?<=[\s；;。？?！!]))(?:(\d{1,2})\s*[、.．)）](?!\d)|[Qq](\d{1,2})\b)")
 NOTE_RX = re.compile(r"[（(][^）)]{4,}[）)]")
-HEADER_RX = re.compile(r"^\s*(一|二|三|四|终|HR|hr|Hr|交叉|主管|leader|Leader)\s*面|(\d+)\s*(min|mins|分钟)")
+HEADER_RX = re.compile(
+    r"^\s*(一|二|三|四|终|HR|hr|Hr|交叉|主管|leader|Leader)\s*面"      # 轮次标题
+    r"|(\d+)\s*(min|mins|分钟)"                                          # 时长
+    r"|^\s*[一二三四五六七八九十]+\s*[、.．]\s*[^？?]{1,15}$"            # 小标题：二、项目深挖
+    r"|^\s*[【\[][^】\]]{1,20}[】\]]\s*$"                                # 小标题：【八股】
+    r"|^\s*[^？?]{1,15}[:：]\s*$"                                       # 小标题：项目部分：
+    r"|^\s*\d{1,2}\s*[:：]\s*\d{2}(\s*[:：]\s*\d{2})?\s*$"               # 时间戳：5:39 / 00:12:30
+)
 # 顺序敏感：先判否定（「未通过」包含「通过」）
 OUTCOME_MAP = {"未通过": "未通过", "挂": "未通过", "凉": "未通过", "感谢信": "未通过",
                "已offer": "已offer", "offer": "已offer", "oc": "已offer", "通过": "已offer"}

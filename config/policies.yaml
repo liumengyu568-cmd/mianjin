@@ -12,7 +12,7 @@ dedup:
 chunk:
   max_lines_per_call: 200
   retry: 1
-  min_coverage: 0.8
+  min_coverage: 0.7
 cluster:
   sim_threshold: 0.85
 retrieve:

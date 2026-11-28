@@ -23,7 +23,7 @@ class DedupPolicy(BaseModel):
 class ChunkPolicy(BaseModel):
     max_lines_per_call: int = 200
     retry: int = 1
-    min_coverage: float = 0.8
+    min_coverage: float = 0.7
 
 
 class ClusterPolicy(BaseModel):
