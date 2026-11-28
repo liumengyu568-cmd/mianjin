@@ -249,3 +249,28 @@ def post_detail(post_id: str):
                           for r in doc.line_map] if doc else None,
             "n_events": len(d.store.get_events(post_id)),
             "n_questions": len(d.store.get_questions(post_id=post_id))}
+
+
+class ApproveReq(BaseModel):
+    post_ids: list[str]
+    mode: Literal["llm", "rule"] = "llm"
+
+
+@router.post("/approve")
+def approve(req: ApproveReq):
+    """人工通过「待人工」的帖子（跳过校验规则，直接入库）。"""
+    from agents import ingest_pipeline
+    from agents.scrape_queue import pipeline_lock
+    if pipeline_lock.locked():
+        raise HTTPException(409, "抓取队列正在跑一轮，请稍后再试")
+
+    def fn(job: Job) -> dict:
+        d = get_deps()
+        ctx = ingest_pipeline.Ctx(store=d.store, policies=d.policies, normalizer=d.normalizer, llm=d.llm,
+                                  emb=d.emb, vector=d.vector, chunk_mode=req.mode)
+        with pipeline_lock:
+            r = ingest_pipeline.approve_review(ctx, req.post_ids, job.log)
+        r["status"] = d.store.status_counts()
+        return r
+
+    return _start("build", fn).view()

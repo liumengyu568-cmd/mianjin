@@ -236,7 +236,7 @@
       : '<span class="hint">尚未生成（归库后可见）</span>';
     $("#detail").hidden = false;
     $("#detail").innerHTML = `
-      <div class="row between"><strong>${esc(d.title)}</strong><a href="${esc(d.url)}" target="_blank" rel="noopener" class="hint">原帖 ↗</a></div>
+      <div class="row between"><strong>${esc(d.title)}</strong><span>${d.status === "review" ? '<button class="primary" id="btnApprove" type="button">人工通过并入库</button> ' : ""}<a href="${esc(d.url)}" target="_blank" rel="noopener" class="hint">原帖 ↗</a></span></div>
       <div class="kv" style="margin-top:10px">
         <span>post_id</span><span>${esc(d.post_id)}</span>
         <span>状态</span><span>${STATUS[d.status] || d.status}${d.error ? "（" + esc(d.error) + "）" : ""}</span>
@@ -253,6 +253,13 @@
         <div><h4>OCR 行（行号 · 置信度）</h4><div class="textbox">${ocrText}</div></div>
         <div><h4>规范原文（带出处）</h4><div class="textbox">${canon}</div></div>
       </div>`;
+    const ap = $("#btnApprove");
+    if (ap) ap.addEventListener("click", async () => {
+      ap.disabled = true;
+      try { await post("/api/admin/approve", { post_ids: [d.post_id] }); seen = 0; jobId = null; startPolling();
+        setTimeout(() => { loadPosts(); showDetail(d.post_id); }, 2500); }
+      catch (e) { ap.disabled = false; ap.textContent = "失败：" + e.message; }
+    });
     $("#detail").querySelectorAll(".thumbs img").forEach((im) => im.addEventListener("click", () => {
       $("#modalBody").innerHTML = `<img src="${im.dataset.full}" alt="原图">`; $("#modal").showModal();
     }));

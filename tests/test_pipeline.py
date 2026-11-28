@@ -89,3 +89,20 @@ def test_normalizer():
     assert n.normalize_role("AI产品经理实习") == ("ai_pm", "实习")
     assert n.normalize_role("搜推产运")[0] == "ai_pm"
     assert n.normalize_company("某不知名公司") is None
+
+
+def test_approve_review(store):
+    raw, _ = load_fixture("kimi_a")
+    store.insert_post(raw)
+    store.set_status(raw.post_id, PostStatus.OCR_DONE)
+    bad = json.loads(load_chunk_output("kimi_a"))
+    bad["events"][0]["company"] = "月之暗面科技"
+    ctx = _ctx(store, {raw.title: json.dumps(bad, ensure_ascii=False)})
+    ingest_pipeline.run(ctx)
+    assert store.get_post(raw.post_id).status == PostStatus.REVIEW
+    r = ingest_pipeline.approve_review(ctx, [raw.post_id])
+    assert r["approved"] == [raw.post_id]
+    assert store.get_post(raw.post_id).status == PostStatus.INDEXED
+    doc = store.get_canonical(raw.post_id)
+    assert all(q.text in doc.text for q in store.get_questions(post_id=raw.post_id))
+    assert ingest_pipeline.approve_review(ctx, [raw.post_id])["approved"] == []   # 幂等

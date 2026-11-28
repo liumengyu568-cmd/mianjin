@@ -130,6 +130,12 @@ def _validate(ctx: Ctx, post) -> Optional[str]:
                                                         "result": res.model_dump()})
         ctx.store.set_status(post.post_id, PostStatus.REVIEW, ctx.version, error=issues[0].message)
         return PostStatus.REVIEW
+    save_events(ctx, doc, res)
+    return None
+
+
+def save_events(ctx: Ctx, doc, res: ChunkResult) -> None:
+    """按行号截取原文 → 归一公司/岗位/级别 → 写入情景层。"""
     events, questions = core_validator.materialize(doc, res)
     tags_text = " ".join(doc.tags)
     for e in events:
@@ -138,8 +144,33 @@ def _validate(ctx: Ctx, post) -> Optional[str]:
         if e.level in (None, "未披露"):
             e.level = ctx.normalizer.normalize_level(e.level) or lv or \
                 ctx.normalizer.normalize_level(doc.lines[0] + " " + tags_text) or "未披露"
-    ctx.store.replace_events(post.post_id, events, questions)
-    return None
+    ctx.store.replace_events(doc.post_id, events, questions)
+
+
+def approve_review(ctx: Ctx, post_ids: list[str], on_progress: Callable[[str], None] = lambda m: None) -> dict:
+    """人工通过「待人工」帖子：跳过校验规则，直接用缓存的切块结果入库。
+    行号越界的仍拒绝（无法按行截取原文），题目文本依旧由程序从规范原文逐字截取。"""
+    ok, skipped = [], []
+    for pid in post_ids:
+        post = ctx.store.get_post(pid)
+        cache = ctx.store.get_chunk_cache(pid, ctx.version)
+        if not post or post.status != PostStatus.REVIEW or not cache:
+            skipped.append((pid, "不在待人工状态或没有切块结果"))
+            continue
+        doc = ctx.store.get_canonical(pid)
+        res = ChunkResult.model_validate_json(cache.result_json)
+        bad = [i for i in core_validator.validate(doc, res, 0.0) if i.code == "bad_lines"]
+        if bad:
+            skipped.append((pid, bad[0].message))
+            continue
+        save_events(ctx, doc, res)
+        ctx.store.set_status(pid, PostStatus.VALIDATED, ctx.version, error=f"人工通过（原因：{post.error[:80]}）")
+        ok.append(pid)
+        on_progress(f"✓ 人工通过 {pid} {post.title[:24]}")
+    for pid, why in skipped:
+        on_progress(f"✗ 跳过 {pid}：{why}")
+    r = run(ctx, stages=["consolidate", "index"], on_progress=on_progress) if ok else {}
+    return {"approved": ok, "skipped": skipped, "stages": r.get("stages")}
 
 
 def _consolidate(ctx: Ctx, post) -> None:
