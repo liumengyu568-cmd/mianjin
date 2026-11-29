@@ -9,7 +9,7 @@ from typing import Iterable, Optional
 from sqlalchemy import delete
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from domain.models import (AppSetting, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
+from domain.models import (AppSetting, CardDecision, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
                            PostStatus, Profile, Question, ReviewItem)
 from domain.schemas import CanonicalDoc, LineRef, OcrLineData, RawPost
 from infra import settings
@@ -275,6 +275,44 @@ class Store:
                 s.delete(r)
             s.commit()
             return len(rows)
+
+    # ── 预筛卡片决策 ─────────────────────────────────────────
+    def record_cards(self, rows: list[CardDecision]) -> None:
+        with self.session() as s:
+            for r in rows:
+                r.created_at = r.created_at or datetime.now()
+                s.add(r)
+            s.commit()
+
+    def mark_card_clicked(self, post_id: str, keyword: str) -> None:
+        with self.session() as s:
+            row = s.exec(select(CardDecision).where(CardDecision.post_id == post_id, CardDecision.keyword == keyword)
+                         .order_by(CardDecision.id.desc())).first()
+            if row:
+                row.clicked = True
+                s.add(row)
+                s.commit()
+
+    def clicks_since(self, since: datetime, audit_only: bool = False) -> int:
+        with self.session() as s:
+            q = select(CardDecision).where(CardDecision.clicked == True, CardDecision.created_at >= since)  # noqa: E712
+            if audit_only:
+                q = q.where(CardDecision.audit == True)  # noqa: E712
+            return len(list(s.exec(q)))
+
+    def card_decisions(self, since: Optional[datetime] = None) -> list[CardDecision]:
+        with self.session() as s:
+            q = select(CardDecision)
+            if since:
+                q = q.where(CardDecision.created_at >= since)
+            return list(s.exec(q.order_by(CardDecision.id)))
+
+    def post_titles(self, statuses: Optional[list[str]] = None) -> list[tuple[str, str]]:
+        with self.session() as s:
+            q = select(Post)
+            if statuses:
+                q = q.where(Post.status.in_(statuses))
+            return [(p.title, p.status) for p in s.exec(q) if p.title]
 
     def get_setting(self, key: str, default: dict) -> dict:
         with self.session() as s:

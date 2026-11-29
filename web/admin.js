@@ -103,9 +103,9 @@
     const todo = right.filter((p) => !p.scraped && !isActive(p.keyword));
     const done = right.filter((p) => p.scraped && !isActive(p.keyword));
     $("#rightList").innerHTML = [
-      ...todo.map((p) => `<li data-k="${esc(p.keyword)}" class="${selR.has(p.keyword) ? "sel" : ""}">${esc(p.keyword)}</li>`),
+      ...todo.map((p) => `<li data-k="${esc(p.keyword)}" class="${selR.has(p.keyword) ? "sel" : ""}" title="${esc(p.ai_reason || "")}">${esc(p.keyword)}${p.ai ? '<span class="tag ai">AI</span><button class="redo dismiss" type="button" title="不要这个词">×</button>' : ""}</li>`),
       ...queued.map((p) => `<li class="queued" data-k="${esc(p.keyword)}">${esc(p.keyword)}<span class="tag">${TASK[lastTask(p.keyword).status]}</span></li>`),
-      ...done.map((p) => `<li class="done" data-k="${esc(p.keyword)}">${esc(p.keyword)}<span class="meta">${esc(p.last_run || "")} · 新增 ${p.new}</span><button class="redo" type="button">重抓</button></li>`),
+      ...done.map((p) => `<li class="done" data-k="${esc(p.keyword)}">${esc(p.keyword)}${p.low ? '<span class="tag low">低产出</span>' : ""}<span class="meta">${esc(p.last_run || "")} · 新增 ${p.new}${p.rate != null ? " · 有效率 " + Math.round(p.rate * 100) + "%" : ""}</span><button class="redo" type="button">重抓</button></li>`),
     ].join("") || `<li class="tf-empty">关键词池为空</li>`;
     $("#leftCount").textContent = batch ? "" : `${left.length} 个`;
     $("#rightCount").textContent = `未抓取 ${todo.length} · 排队 ${queued.length} · 已抓取 ${done.length}`;
@@ -121,6 +121,9 @@
   });
   $("#rightList").addEventListener("click", (e) => {
     const li = e.target.closest("li[data-k]"); if (!li) return;
+    if (e.target.classList.contains("dismiss")) {
+      post("/api/admin/keywords/dismiss", { keyword: li.dataset.k }).then(loadConfig); return;
+    }
     if (e.target.classList.contains("redo")) { moveToLeft([li.dataset.k]); return; }
     if (li.classList.contains("done") || li.classList.contains("queued")) return;
     const k = li.dataset.k; selR.has(k) ? selR.delete(k) : selR.add(k); li.classList.toggle("sel", selR.has(k));
@@ -153,7 +156,8 @@
 
   // 队列面板
   let qseen = 0, qSettingsLoaded = false, doneSig = "", taskSig = null;
-  const QSTATE = { idle: "空闲", running: "运行中", waiting: "等待下一轮", paused: "已暂停" };
+  const QSTATE = { idle: "空闲", running: "运行中", waiting: "等待下一轮", paused: "已暂停",
+    cooldown: "验证码冷却中", off_hours: "非活跃时段", daily_cap: "今日额度已满" };
   function applyQueue(q) {
     tasks = q.tasks;
     const st = q.state;
@@ -162,7 +166,12 @@
     const pending = tasks.filter((t) => t.status === "queued").length;
     $("#qDetail").textContent = st === "running" ? `正在抓「${q.current || "…"}」，排队 ${pending}`
       : st === "waiting" ? `下一轮 ${q.next_round_at}，排队 ${pending}`
-      : st === "paused" ? (q.settings.pause_reason || "") + `（排队 ${pending}）` : `排队 ${pending}`;
+      : st === "paused" ? (q.settings.pause_reason || "") + `（排队 ${pending}）`
+      : st === "cooldown" ? `${q.cooldown_until} 前不开新一轮，排队 ${pending}`
+      : st === "off_hours" ? `只在 ${q.active_hours[0]}:00–${q.active_hours[1]}:00 运行，${q.next_round_at} 继续，排队 ${pending}`
+      : st === "daily_cap" ? `今日已点开 ${q.clicks_today}/${q.daily_cap}，明天继续，排队 ${pending}` : `排队 ${pending}`;
+    $("#btnCooldown").hidden = !q.cooldown_until;
+    $("#pfToday").textContent = `今日已点开 ${q.clicks_today} / ${q.daily_cap}`;
     $("#btnPause").textContent = q.settings.paused ? "继续" : "暂停";
     if (!qSettingsLoaded) {
       const s = q.settings; qSettingsLoaded = true;
@@ -194,6 +203,28 @@
   $("#btnPause").addEventListener("click", () => qAction($("#btnPause").textContent === "继续" ? "resume" : "pause"));
   $("#btnRunNow").addEventListener("click", () => qAction("run-now"));
   $("#btnClearDone").addEventListener("click", () => qAction("clear"));
+  $("#btnCooldown").addEventListener("click", () => qAction("clear-cooldown"));
+  $("#btnSuggest").addEventListener("click", async () => {
+    const b = $("#btnSuggest"); b.disabled = true; b.textContent = "出词中…";
+    try { const r = await post("/api/admin/keywords/suggest", { n: 10 }); await loadConfig();
+      $("#scrapeHint").textContent = `AI 新增 ${r.added.length} 个搜索词（标「AI」，悬停看理由）`; }
+    catch (e) { $("#scrapeHint").textContent = "出词失败：" + e.message; }
+    finally { b.disabled = false; b.textContent = "AI 出词"; }
+  });
+  const pct = (v) => (v == null ? "—" : Math.round(v * 100) + "%");
+  async function loadPrefilter() {
+    const r = await api("/api/admin/prefilter").catch(() => null);
+    if (!r) return;
+    const q = r.quality;
+    $("#pfStats").innerHTML = [["卡片", q.cards], ["预筛跳过", q.skipped], ["点开", q.clicked],
+      ["精确率", pct(q.precision) + (q.precision_n ? ` (${q.precision_n})` : "")],
+      ["漏检率", pct(q.miss_rate) + (q.audit_n ? ` (${q.audit_n})` : "")],
+      ["DeepSeek", r.llm ? "已接入" : "未配置"]].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+    $("#pfRows").innerHTML = r.yields.map((y) => `<tr><td>${esc(y.keyword)}${y.low ? ' <span class="badge failed">低产出</span>' : ""}</td>
+      <td>${y.cards || 0}</td><td>${y.skipped || 0}</td><td>${y.clicked || 0}</td><td>${y.valid || 0}</td>
+      <td>${y.invalid || 0}</td><td>${y.pending || 0}</td><td>${pct(y.rate)}</td></tr>`).join("")
+      || '<tr><td colspan="8" class="hint">还没有预筛记录。新的抓取轮会自动记录每张卡片的判断。</td></tr>';
+  }
   $("#taskRows").addEventListener("click", (e) => {
     const b = e.target.closest("button.act"); if (b) qAction(`tasks/${b.dataset.id}/${b.dataset.a}`);
   });
@@ -284,6 +315,6 @@
       <p class="hint">切块 token：${t.n || 0} 篇缓存，平均输入 ${Math.round(t.avg_prompt || 0)} / 输出 ${Math.round(t.avg_completion || 0)}。出错或待人工的帖子可在「查看抓取结果」按状态筛选查看原因。</p>`;
   }
 
-  loadConfig().then(() => { startPolling(); pollQueue(); setInterval(pollQueue, 2000); })
+  loadConfig().then(() => { startPolling(); pollQueue(); setInterval(pollQueue, 2000); loadPrefilter(); setInterval(loadPrefilter, 30000); })
     .catch((e) => ($("#jobState").textContent = "加载失败：" + e.message));
 })();

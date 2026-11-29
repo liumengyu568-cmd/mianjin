@@ -46,6 +46,7 @@
           <div class="tf-foot">
             <input id="newKw" type="text" placeholder="自定义关键词，回车加入池子">
             <button id="btnAllToLeft" type="button">未抓取的全选</button>
+            <button id="btnSuggest" type="button" title="让 DeepSeek 按覆盖缺口和各词有效率提出新搜索词">AI 出词</button>
           </div>
         </div>
       </div>
@@ -63,6 +64,7 @@
           <button id="btnPause" type="button">暂停</button>
           <button id="btnRunNow" type="button">立即开始下一轮</button>
           <button id="btnClearDone" type="button">清理已结束</button>
+          <button id="btnCooldown" type="button" hidden title="验证码冷却期内不开新一轮；确认账号已恢复正常再解除">解除冷却</button>
         </div>
       </div>
       <div class="row qsettings">
@@ -82,6 +84,18 @@
         </table>
       </div>
       <pre id="qLog" class="log"></pre>
+    </div>
+
+    <div class="card" id="pfCard">
+      <div class="row between"><strong>预筛效果（近 30 天）</strong><span class="hint" id="pfToday"></span></div>
+      <div class="stat-row" id="pfStats" style="margin-top:10px"></div>
+      <p class="hint">精确率 = 按清单点开的帖子里真面经的比例；漏检率 = 每周抽查点开的「被跳过卡片」里其实是面经的比例（偏高就放宽「疑似」门槛）。有效率 = 某搜索词点开后真正入库的比例，点开 ≥5 篇且低于 30% 标为「低产出」。</p>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>搜索词</th><th>卡片</th><th>预筛跳过</th><th>点开</th><th>有效</th><th>无效</th><th>待定</th><th>有效率</th></tr></thead>
+          <tbody id="pfRows"></tbody>
+        </table>
+      </div>
     </div>
   </section>
 

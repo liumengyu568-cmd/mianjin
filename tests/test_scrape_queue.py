@@ -13,7 +13,7 @@ def fake_session(headless, log):
 
 
 def make_queue(store, results, builds):
-    def kw_fn(page, store, kw, limit, per_kw, delay, log):
+    def kw_fn(page, store, kw, limit, per_kw, delay, log, **kw_args):
         r = results[kw]
         if isinstance(r, Exception):
             raise r
@@ -23,8 +23,10 @@ def make_queue(store, results, builds):
     def build_fn(mode, log):
         builds.append(mode)
         return {"status": {}}
-    q = ScrapeQueue(store, policies(), build_fn=build_fn, session_fn=fake_session, keyword_fn=kw_fn)
+    q = ScrapeQueue(store, policies(), build_fn=build_fn, session_fn=fake_session, keyword_fn=kw_fn,
+                    sleep_fn=lambda t: None)
     q.update_settings(round_limit=10, ocr=False)
+    store.set_setting("scrape_queue", {**q.settings, "cooldown_until": ""})
     return q
 
 
@@ -69,3 +71,23 @@ def test_no_build_when_nothing_new(store):
     q.enqueue(["A"])
     q.run_round()
     assert builds == []
+
+
+def test_blocked_sets_cooldown_and_gate(store):
+    from datetime import datetime
+    q = make_queue(store, {"A": BlockedError("captcha_detected")}, [])
+    q.enqueue(["A"])
+    q.run_round()
+    reason, until = q.gate()
+    assert reason == "cooldown" and until > datetime.now()
+    q.clear_cooldown()
+    assert q.gate(datetime.now().replace(hour=12))[0] in (None, "daily_cap")
+
+
+def test_gate_off_hours_and_daily_cap(store):
+    from datetime import datetime
+    from domain.models import CardDecision
+    q = make_queue(store, {}, [])
+    assert q.gate(datetime.now().replace(hour=3))[0] == "off_hours"
+    store.record_cards([CardDecision(post_id=f"p{i}", keyword="A", clicked=True) for i in range(80)])
+    assert q.gate(datetime.now().replace(hour=12))[0] == "daily_cap"

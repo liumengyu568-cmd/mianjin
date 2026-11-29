@@ -180,6 +180,25 @@ class ScrapeTask(SQLModel, table=True):
     finished_at: Optional[NaiveDatetime] = None
 
 
+class CardDecision(SQLModel, table=True):
+    """预筛对每张搜索卡片的决策；最终是否是面经由 posts.status 回流得到。"""
+    __tablename__ = "card_decisions"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    post_id: str = Field(index=True)
+    keyword: str = Field(index=True)
+    title: str = ""
+    rank: int = 0
+    likes: int = 0
+    label: str = ""                     # 面经 / 疑似 / 非面经
+    confidence: float = 0
+    source: str = ""                    # rule / llm / fallback
+    reason: str = ""
+    planned: bool = False               # 进入点击清单
+    audit: bool = False                 # 漏检抽查
+    clicked: bool = False               # 实际点开并入库
+    created_at: Optional[NaiveDatetime] = Field(default=None, index=True)
+
+
 class AppSetting(SQLModel, table=True):
     __tablename__ = "app_settings"
     key: str = Field(primary_key=True)

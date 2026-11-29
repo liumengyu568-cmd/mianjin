@@ -2,11 +2,14 @@
 
 - 每「轮」共用一个浏览器，最多新增 round_limit 篇；达到上限时当前关键词留在队列里，下一轮继续；
 - 队列里还有任务时，间隔 interval_minutes 分钟后自动开下一轮（0 = 立即接着跑）；
-- 遇到验证码 / 访问频繁 / 要求登录：当前任务放回队列，整个队列暂停，等用户处理后点「继续」。
+- 遇到验证码 / 访问频繁 / 要求登录：当前任务放回队列，整个队列暂停，并进入冷却（默认 6 小时）；
+- 每天最多点开 daily_cap 篇，只在 active_hours 时段内跑，轮间隔在设定值上下随机浮动；
+- 每个关键词先做 DeepSeek 预筛，只点开值得点的卡片（见 skills/scrape_prefilter.py）。
 """
 from __future__ import annotations
 
 import logging
+import random
 import threading
 import time
 from datetime import datetime, timedelta
@@ -19,15 +22,19 @@ log = logging.getLogger(__name__)
 # 抓取轮与手动归库共用：同一时间只有一个流水线在写库
 pipeline_lock = threading.Lock()
 
-DEFAULTS = {"round_limit": 20, "per_keyword": 20, "interval_minutes": 60, "auto_build": True,
-            "build_mode": "auto", "headless": False, "ocr": True, "paused": False, "pause_reason": ""}
+DEFAULTS = {"round_limit": 15, "per_keyword": 20, "interval_minutes": 75, "auto_build": True,
+            "build_mode": "auto", "headless": False, "ocr": True, "paused": False, "pause_reason": "",
+            "cooldown_until": ""}
 SETTINGS_KEY = "scrape_queue"
 
 
 class ScrapeQueue:
     def __init__(self, store, policies, build_fn: Optional[Callable[[str, Callable], dict]] = None,
-                 ocr_fn: Optional[Callable] = None, session_fn=None, keyword_fn=None):
+                 ocr_fn: Optional[Callable] = None, session_fn=None, keyword_fn=None, llm=None,
+                 sleep_fn: Callable[[float], None] = time.sleep):
         self.store = store
+        self.llm = llm                      # 预筛用的 DeepSeek（None 时只用规则，且收紧点击上限）
+        self.sleep_fn = sleep_fn
         self.policies = policies
         self.build_fn = build_fn            # (mode, log) -> dict
         self.ocr_fn = ocr_fn
@@ -77,6 +84,37 @@ class ScrapeQueue:
         self.next_round_at = None
         self.log("▶ 队列继续")
 
+    def clear_cooldown(self) -> None:
+        self.update_settings(cooldown_until="")
+        self.log("🧊 已手动解除冷却")
+
+    def cooldown_until(self) -> Optional[datetime]:
+        v = self.settings.get("cooldown_until")
+        try:
+            t = datetime.fromisoformat(v) if v else None
+        except ValueError:
+            return None
+        return t if t and t > datetime.now() else None
+
+    def clicks_today(self) -> int:
+        start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        return self.store.clicks_since(start)
+
+    def gate(self, now: Optional[datetime] = None) -> tuple[Optional[str], Optional[datetime]]:
+        """能不能开新一轮：返回 (不能的原因, 预计可以开始的时间)；可以开始时返回 (None, None)。"""
+        now = now or datetime.now()
+        cd = self.cooldown_until()
+        if cd:
+            return "cooldown", cd
+        start, end = self.policies.scrape.active_hours
+        if not (start <= now.hour < end):
+            nxt = now.replace(hour=start, minute=0, second=0, microsecond=0)
+            return "off_hours", nxt if nxt > now else nxt + timedelta(days=1)
+        if self.clicks_today() >= self.policies.scrape.daily_cap:
+            nxt = (now + timedelta(days=1)).replace(hour=start, minute=0, second=0, microsecond=0)
+            return "daily_cap", nxt
+        return None, None
+
     def run_now(self) -> None:
         self.next_round_at = None
         self._wake.set()
@@ -91,7 +129,12 @@ class ScrapeQueue:
     def snapshot(self, since: int = 0) -> dict:
         s = self.settings
         state = "paused" if s["paused"] else self.state
+        cd = self.cooldown_until()
+        sp = self.policies.scrape
         return {"settings": s, "state": state, "current": self.current,
+                "cooldown_until": cd.strftime("%m-%d %H:%M") if cd else None,
+                "clicks_today": self.clicks_today(), "daily_cap": sp.daily_cap,
+                "active_hours": list(sp.active_hours),
                 "next_round_at": self.next_round_at.strftime("%H:%M:%S") if self.next_round_at else None,
                 "last_round": self.last_round, "logs": self.logs[since:], "n_logs": len(self.logs),
                 "tasks": [{"id": t.id, "keyword": t.keyword, "status": t.status, "found": t.found, "new": t.new,
@@ -118,6 +161,12 @@ class ScrapeQueue:
                 self.next_round_at = None
                 self._wait(5)
                 continue
+            reason, until = self.gate()
+            if reason:
+                self.state = reason
+                self.next_round_at = until
+                self._wait(min(60.0, max(1.0, (until - datetime.now()).total_seconds())))
+                continue
             if self.next_round_at and datetime.now() < self.next_round_at:
                 self.state = "waiting"
                 self._wait(min(30.0, (self.next_round_at - datetime.now()).total_seconds()))
@@ -128,7 +177,7 @@ class ScrapeQueue:
                 log.exception("抓取轮异常")
                 self.pause(f"本轮异常：{type(e).__name__}: {e}")
             if self.store.next_task() and not self.settings["paused"]:
-                mins = self.settings["interval_minutes"]
+                mins = self.settings["interval_minutes"] * random.uniform(0.8, 1.25)   # 不固定间隔
                 self.next_round_at = datetime.now() + timedelta(minutes=mins) if mins > 0 else None
                 if mins > 0:
                     self.log(f"⏱ 队列还有任务，下一轮 {self.next_round_at:%H:%M} 开始（可点「立即开始下一轮」）")
@@ -141,27 +190,45 @@ class ScrapeQueue:
         """执行一轮（同步，可单测）。"""
         from infra.browser import BlockedError
         s = self.settings
-        budget = int(s["round_limit"])
+        sp = self.policies.scrape
+        left_today = max(0, sp.daily_cap - self.clicks_today())
+        budget = min(int(s["round_limit"]), left_today)
         summary = {"started": datetime.now().strftime("%H:%M:%S"), "keywords": [], "new": 0, "blocked": None}
+        if budget <= 0:
+            self.log("今天的点击额度已用完，明天再继续")
+            return summary
+        pf = ingest_pipeline.make_prefilter(self.store, self.policies, self.llm)
         self.state = "running"
-        self.log(f"━━ 新一轮开始：本轮最多新增 {budget} 篇 ━━")
+        self.log(f"━━ 新一轮开始：本轮最多新增 {budget} 篇（今日已点开 {sp.daily_cap - left_today}/{sp.daily_cap}）"
+                 + ("" if self.llm else "；未配置 DeepSeek，预筛只用规则") + " ━━")
         with pipeline_lock:
             try:
                 with self.session_fn(bool(s["headless"]), self.log) as page:
+                    first = True
                     while budget > 0 and not self.settings["paused"]:
                         task = self.store.next_task()
                         if task is None:
                             break
+                        if not first:
+                            lo, hi = sp.keyword_break
+                            t = random.uniform(lo, hi)
+                            self.log(f"☕ 换词前休息 {t:.0f} 秒")
+                            self.sleep_fn(t)
+                        first = False
                         self.current = task.keyword
                         self.store.update_task(task.id, status="running", rounds=task.rounds + 1,
                                                started_at=task.started_at or datetime.now())
                         try:
                             r = self.keyword_fn(page, self.store, task.keyword, budget, int(s["per_keyword"]),
-                                                tuple(self.policies.scrape.delay_seconds), self.log)
+                                                tuple(sp.delay_seconds), self.log, prefilter=pf,
+                                                read_base=sp.read_base_seconds)
                         except BlockedError as e:
                             self.store.update_task(task.id, status="queued", note=f"触发风控：{e}")
                             summary["blocked"] = str(e)
-                            self.pause(f"触发风控（{e}）：请在浏览器里完成验证或扫码登录后点「继续」")
+                            until = datetime.now() + timedelta(hours=sp.captcha_cooldown_hours)
+                            self.update_settings(cooldown_until=until.isoformat(timespec="minutes"))
+                            self.pause(f"触发风控（{e}）：请在浏览器里完成验证或扫码登录后点「继续」；"
+                                       f"为保护账号，{until:%m-%d %H:%M} 前不会开新一轮")
                             break
                         except Exception as e:  # noqa: BLE001
                             self.store.update_task(task.id, status="failed", note=f"{type(e).__name__}: {e}",

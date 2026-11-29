@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from domain.schemas import ImageFile, RawPost, SearchHit
-from infra.browser import BlockedError, detect_block, download, random_delay
+from infra.browser import BlockedError, Human, detect_block, download_via_browser, random_delay
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +22,10 @@ SEL_TITLE = ["#detail-title", ".note-content .title"]
 SEL_DESC = ["#detail-desc", ".note-content .desc", ".note-text"]
 SEL_DATE = [".note-content .date", ".bottom-container .date", "[class*='date']"]
 SEL_IMAGES = [".swiper-slide img", "[class*='swiper'] img", ".media-container img", ".note-slider img"]
+SEL_MODAL = ["#noteContainer", ".note-detail-mask", "[class*='note-container']"]
+SEL_SCROLL = ".note-scroller"                                   # 弹窗右侧正文滚动区
+SEL_NEXT_IMG = ".arrow-controller.right, .swiper-button-next"   # 下一张图
+SEL_CLOSE = ".close-circle, .close-mask-dark, .close"
 
 _JS_NOTE = """(id) => {
   const s = window.__INITIAL_STATE__; if (!s || !s.note) return null;
@@ -110,25 +114,7 @@ def _dom_fallback(page, hit: SearchHit) -> RawPost:
                    image_urls=imgs[:20], keyword=hit.keyword)
 
 
-def fetch_post(page, hit: SearchHit) -> RawPost:
-    page.goto(DETAIL_URL.format(id=hit.post_id, token=hit.xsec_token), wait_until="domcontentloaded",
-              timeout=30000)
-    random_delay(1.5, 3)
-    blocked = detect_block(page)
-    if blocked and blocked != "login_required":
-        raise BlockedError(blocked)
-    try:
-        page.wait_for_selector(",".join(SEL_CONTAINER + SEL_DESC), timeout=12000)
-    except Exception:
-        pass
-    data = None
-    try:
-        data = page.evaluate(_JS_NOTE, hit.post_id)
-    except Exception:
-        pass
-    if not data or not (data.get("desc") or data.get("title")):
-        log.info("INITIAL_STATE 不可用，回退 DOM 解析：%s", hit.post_id)
-        return _dom_fallback(page, hit)
+def _note_to_raw(data: dict, hit: SearchHit) -> RawPost:
     it = data.get("interact") or {}
     ts = data.get("time") or 0
     return RawPost(
@@ -141,10 +127,81 @@ def fetch_post(page, hit: SearchHit) -> RawPost:
         image_urls=[u for u in data.get("images") or [] if u][:20], keyword=hit.keyword)
 
 
-def download_images(raw: RawPost, dir: Path) -> list[ImageFile]:
+def find_card(page, post_id: str):
+    """在当前搜索结果页里找到某个帖子的卡片封面链接。"""
+    for sel in (f"section.note-item a.cover[href*='{post_id}']", f"section.note-item a[href*='{post_id}']",
+                f".note-item a[href*='{post_id}']"):
+        el = page.query_selector(sel)
+        if el:
+            return el
+    return None
+
+
+def open_from_search(page, hit: SearchHit, human: Human, read: bool = True, read_base: float = 8.0) -> RawPost:
+    """在搜索结果页上像人一样点开卡片：滚到可见 → 鼠标移过去点击 → 弹窗里阅读 → Esc 关闭。
+    不直接跳转帖子链接（直接带 xsec_token 访问详情页是明显的机器特征）。"""
+    card = find_card(page, hit.post_id)
+    if card is None:
+        raise LookupError(f"搜索页上找不到卡片 {hit.post_id}")
+    human.click_element(card)
+    try:
+        page.wait_for_selector(",".join(SEL_MODAL), timeout=12000)
+    except Exception:
+        pass
+    human.pause(1.8, 1.0, 4)
+    blocked = detect_block(page)
+    if blocked and blocked != "login_required":
+        raise BlockedError(blocked)
+    data = None
+    try:
+        data = page.evaluate(_JS_NOTE, hit.post_id)
+    except Exception:
+        pass
+    raw = _note_to_raw(data, hit) if data and (data.get("desc") or data.get("title")) else _dom_fallback(page, hit)
+    if read:
+        human.read(len(raw.title) + len(raw.body), len(raw.image_urls), SEL_SCROLL, SEL_NEXT_IMG, base=read_base)
+    return raw
+
+
+def close_note(page, human: Human) -> None:
+    """按 Esc 或点关闭按钮回到搜索结果页。"""
+    try:
+        page.keyboard.press("Escape")
+        human.pause(1.0, 0.5, 2.5)
+        if page.query_selector(",".join(SEL_MODAL)):
+            btn = page.query_selector(SEL_CLOSE)
+            if btn:
+                human.click_element(btn)
+                human.pause(1.0, 0.5, 2.5)
+    except Exception:
+        pass
+
+
+def fetch_post(page, hit: SearchHit) -> RawPost:
+    """直接访问详情页（仅作调试回退，抓取流程不再使用）。"""
+    page.goto(DETAIL_URL.format(id=hit.post_id, token=hit.xsec_token), wait_until="domcontentloaded",
+              timeout=30000)
+    random_delay(1.5, 3)
+    blocked = detect_block(page)
+    if blocked and blocked != "login_required":
+        raise BlockedError(blocked)
+    data = None
+    try:
+        data = page.evaluate(_JS_NOTE, hit.post_id)
+    except Exception:
+        pass
+    if not data or not (data.get("desc") or data.get("title")):
+        return _dom_fallback(page, hit)
+    return _note_to_raw(data, hit)
+
+
+def download_images(page, raw: RawPost, dir: Path, human: Human | None = None) -> list[ImageFile]:
+    """用浏览器会话逐张下载，图与图之间短停。"""
     out: list[ImageFile] = []
     for i, url in enumerate(raw.image_urls):
         p = dir / raw.post_id / f"{i:02d}.jpg"
-        if download(url, p):
+        if download_via_browser(page, url, p):
             out.append(ImageFile(idx=i, path=str(p), url=url))
+        if human:
+            human.sleep(human.rng.uniform(0.3, 1.2))
     return out

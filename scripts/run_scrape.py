@@ -1,4 +1,6 @@
-"""① 抓取入口：python scripts/run_scrape.py [--limit 50] [--no-headless] [--keywords "A,B"] [--no-ocr]
+"""① 抓取入口：python scripts/run_scrape.py [--limit 15] [--no-headless] [--keywords "A,B"] [--no-ocr]
+
+默认带 DeepSeek 预筛与真人节奏；长期运行请用 /admin 的抓取队列（每日上限、活跃时段、验证码冷却）。
 
 首次运行加 --no-headless 扫码登录，登录态保存在 ~/.xhs_browser_profile/。
 抓完默认紧接着跑 OCR 阶段（本地 PaddleOCR，不调用模型 API）。
@@ -23,9 +25,10 @@ def main():
     pol = settings.policies()
     kws = [k.strip() for k in a.keywords.split(",")] if a.keywords else settings.keywords()
     store = Store()
-    r = ingest_pipeline.scrape(store, kws, a.limit or pol.scrape.per_run_limit,
+    from infra.llm import get_llm
+    r = ingest_pipeline.scrape(store, kws, min(a.limit or pol.scrape.round_limit, pol.scrape.daily_cap),
                                a.per_keyword or pol.scrape.per_keyword, headless=not a.no_headless,
-                               delay=tuple(pol.scrape.delay_seconds))
+                               delay=tuple(pol.scrape.delay_seconds), llm=get_llm(), policies=pol)
     print("抓取完成：", r)
     if not a.no_ocr:
         from infra.ocr import ocr_image

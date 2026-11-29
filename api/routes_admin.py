@@ -96,17 +96,93 @@ def config():
     d = get_deps()
     pol = d.policies
     runs = d.store.keyword_runs()
+    ai = {k["keyword"]: k for k in d.store.get_setting(AI_KW_KEY, {"items": []})["items"]}
     kws = settings.keywords() + [k for k in runs if k not in settings.keywords()]
-    kws = list(dict.fromkeys(kws + [t.keyword for t in d.store.tasks()]))
+    kws = list(dict.fromkeys(kws + [t.keyword for t in d.store.tasks()] + list(ai)))
     active = {t.keyword for t in d.store.tasks(["queued", "running"])}
+    yields = {y["keyword"]: y for y in _yields(d)}
     keywords = [{"keyword": k, "scraped": k in runs, "queued": k in active,
                  "last_run": runs[k].last_run.strftime("%m-%d %H:%M") if k in runs and runs[k].last_run else None,
-                 "found": runs[k].found if k in runs else 0, "new": runs[k].new if k in runs else 0}
+                 "found": runs[k].found if k in runs else 0, "new": runs[k].new if k in runs else 0,
+                 "ai": k in ai, "ai_reason": ai[k]["reason"] if k in ai else None,
+                 "rate": yields.get(k, {}).get("rate"), "low": yields.get(k, {}).get("low", False)}
                 for k in kws]
     return {"keywords": keywords, "per_run_limit": pol.scrape.per_run_limit,
             "per_keyword": pol.scrape.per_keyword, "delay_seconds": list(pol.scrape.delay_seconds),
             "llm_configured": d.llm is not None, "status": d.store.status_counts(),
             "profile_dir": str(__import__("infra.browser", fromlist=["USER_DATA_DIR"]).USER_DATA_DIR)}
+
+
+# ── 预筛统计与搜索词运营 ──────────────────────────────────────
+
+AI_KW_KEY = "ai_keywords"
+
+
+def _post_status(d) -> dict[str, tuple[str, str]]:
+    return {p.post_id: (p.status, p.error or "") for p in d.store.all_posts()}
+
+
+def _yields(d) -> list[dict]:
+    from skills.scrape_keywords import keyword_yield
+    return keyword_yield(d.store.card_decisions(), _post_status(d))
+
+
+@router.get("/prefilter")
+def prefilter_stats(days: int = 30):
+    from datetime import datetime, timedelta
+
+    from skills.scrape_keywords import keyword_yield, prefilter_quality
+    d = get_deps()
+    cards = d.store.card_decisions(datetime.now() - timedelta(days=days))
+    ps = _post_status(d)
+    q = get_queue()
+    return {"quality": prefilter_quality(cards, ps), "yields": keyword_yield(cards, ps),
+            "clicks_today": q.clicks_today(), "daily_cap": d.policies.scrape.daily_cap,
+            "llm": d.llm is not None, "enabled": d.policies.prefilter.enabled}
+
+
+class SuggestReq(BaseModel):
+    n: int = 10
+
+
+@router.post("/keywords/suggest")
+def suggest(req: SuggestReq):
+    """让 DeepSeek 按覆盖缺口和各词有效率提出新搜索词，加入关键词池（标「AI」）。"""
+    from collections import Counter
+    from datetime import datetime
+
+    from skills.scrape_keywords import suggest_keywords
+    d = get_deps()
+    if d.llm is None:
+        raise HTTPException(400, "未配置 LLM_API_KEY")
+    cov: Counter = Counter()
+    for e in d.store.all_events():
+        p = d.store.get_post(e.post_id)
+        if p and p.status == "indexed":
+            cov[d.normalizer.company_name(e.company_id) or e.company_raw or "未知"] += 1
+    for c in d.normalizer.companies.values():
+        cov.setdefault(c.get("name"), 0)
+    cfg = config()
+    existing = [k["keyword"] for k in cfg["keywords"]]
+    items = suggest_keywords(d.llm, settings.prompt("keywords_v1.md"), dict(cov), _yields(d), existing, req.n)
+    store = d.store.get_setting(AI_KW_KEY, {"items": []})
+    now = datetime.now().strftime("%m-%d %H:%M")
+    store["items"] += [{**it, "created": now} for it in items]
+    d.store.set_setting(AI_KW_KEY, store)
+    return {"added": items}
+
+
+class KeywordReq(BaseModel):
+    keyword: str
+
+
+@router.post("/keywords/dismiss")
+def dismiss(req: KeywordReq):
+    d = get_deps()
+    store = d.store.get_setting(AI_KW_KEY, {"items": []})
+    store["items"] = [i for i in store["items"] if i["keyword"] != req.keyword]
+    d.store.set_setting(AI_KW_KEY, store)
+    return {"ok": True}
 
 
 # ── 抓取队列 ──────────────────────────────────────────────────
@@ -142,7 +218,7 @@ def queue_settings(req: QueueSettingsReq):
 
 
 @router.post("/queue/{action}")
-def queue_action(action: Literal["pause", "resume", "run-now", "clear"]):
+def queue_action(action: Literal["pause", "resume", "run-now", "clear", "clear-cooldown"]):
     q = get_queue()
     if action == "pause":
         q.pause()
@@ -150,6 +226,8 @@ def queue_action(action: Literal["pause", "resume", "run-now", "clear"]):
         q.resume()
     elif action == "run-now":
         q.run_now()
+    elif action == "clear-cooldown":
+        q.clear_cooldown()
     else:
         n = q.store.delete_tasks(["done", "cancelled", "failed"])
         q.log(f"清理了 {n} 条已结束的任务")

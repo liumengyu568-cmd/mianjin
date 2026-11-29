@@ -245,77 +245,151 @@ def default_ctx(chunk_mode: str = "llm", store=None, with_ocr: bool = True) -> C
 @dataclass
 class KeywordResult:
     keyword: str
-    found: int = 0
-    new: int = 0
-    skipped: int = 0
+    found: int = 0           # 搜索页卡片数
+    new: int = 0             # 新入库篇数
+    skipped: int = 0         # 已在库中
     failed: int = 0
-    complete: bool = True      # False = 因达到篇数上限中途停止
+    clicked: int = 0         # 实际点开（含抽查）
+    filtered: int = 0        # 预筛判为不值得点而跳过
+    complete: bool = True    # False = 因篇数上限中途停止，下一轮继续
+
+
+@dataclass
+class Prefilter:
+    """预筛依赖：LLM（可为 None）、提示词、策略、本轮还能做几次漏检抽查。"""
+    llm: Optional[object]
+    system_prompt: str
+    policy: object
+    audit_quota: int = 0
+    trace: Optional[object] = None
+
+
+def make_prefilter(store, policies: Policies, llm) -> Prefilter:
+    """用库里的真实结果做提示词示例：已入库 = 面经，非面经归档 = 非面经。"""
+    from datetime import datetime, timedelta
+
+    from skills.scrape_prefilter import format_examples
+    rows = store.post_titles([PostStatus.INDEXED, PostStatus.ARCHIVED])
+    pos = [t for t, st in rows if st == PostStatus.INDEXED]
+    neg = [t for t, st in rows if st == PostStatus.ARCHIVED]
+    random.shuffle(pos)
+    random.shuffle(neg)
+    pol = policies.prefilter
+    prompt = settings.prompt("prefilter_v1.md").replace("{examples}", format_examples(pos, neg, pol.examples_k))
+    week_audits = store.clicks_since(datetime.now() - timedelta(days=7), audit_only=True)
+    return Prefilter(llm=llm, system_prompt=prompt, policy=pol, audit_quota=max(0, pol.audit_per_week - week_audits),
+                     trace=tracer.current)
 
 
 @contextmanager
-def scrape_session(headless: bool = True, on_progress: Callable[[str], None] = print):
+def scrape_session(headless: bool = False, on_progress: Callable[[str], None] = print):
     """打开一次浏览器（持久化登录），供多个关键词复用。"""
-    from infra.browser import open_page, wait_for_login
+    from infra.browser import Human, open_page, wait_for_login
     with open_page(headless=headless) as page:
         page.goto("https://www.xiaohongshu.com/explore", wait_until="domcontentloaded", timeout=30000)
-        page.wait_for_timeout(3000)
+        human = Human(page)
+        human.pause(4, 2.5, 8)
         if not headless and page.query_selector(".login-container, .login-modal"):
             on_progress("请在弹出的浏览器里扫码登录小红书（最多等 3 分钟）…")
             wait_for_login(page)
+        page._mianjin_human = human        # 一轮内共用同一个 Human（鼠标位置连续）
         yield page
 
 
-def scrape_keyword(page, store, kw: str, limit: int, per_keyword: int, delay: tuple[float, float] = (2, 5),
-                   on_progress: Callable[[str], None] = print) -> KeywordResult:
-    """单个关键词：搜索 → 逐篇抓详情 → 下载图片，最多新增 limit 篇。风控时抛 BlockedError。"""
-    import time
-
-    from infra.browser import BlockedError
-    from skills.scrape_fetch import download_images, fetch_post
+def scrape_keyword(page, store, kw: str, limit: int, per_keyword: int, delay: tuple[float, float] = (2, 6),
+                   on_progress: Callable[[str], None] = print, prefilter: Optional[Prefilter] = None,
+                   read_base: float = 8.0) -> KeywordResult:
+    """单个关键词：搜索（只读卡片）→ 规则粗筛 → DeepSeek 判型 → 按清单在搜索页上点开 → 阅读 → 关闭。
+    最多新增 limit 篇。风控时抛 BlockedError。"""
+    from domain.models import CardDecision
+    from infra.browser import BlockedError, Human
+    from skills.scrape_fetch import close_note, download_images, open_from_search
+    from skills.scrape_prefilter import CardJudgement, llm_classify, pick_audit, plan_clicks, rule_filter
     from skills.scrape_search import search_posts
 
+    human: Human = getattr(page, "_mianjin_human", None) or Human(page)
     r = KeywordResult(kw)
-    hits = search_posts(page, kw, per_keyword)
+    hits = search_posts(page, kw, per_keyword, human=human)
     r.found = len(hits)
-    on_progress(f"🔍 搜索「{kw}」得到 {len(hits)} 条")
-    for hit in hits:
+    known = {h.post_id for h in hits if store.has_post(h.post_id)}
+    r.skipped = len(known)
+
+    pf = prefilter
+    if pf and pf.policy.enabled:
+        keep, judged_rule = rule_filter(hits, known, [t for t, _ in store.post_titles()], pf.policy.exclude_words)
+        judged = {j.post_id: j for j in judged_rule + llm_classify(keep, kw, pf.llm, pf.system_prompt, pf.trace)}
+        plan = plan_clicks(hits, judged, limit, kw, pf.policy.min_conf, pf.policy.include_suspect,
+                           pf.policy.saturation_run, pf.policy.fallback_budget)
+        audits = pick_audit(hits, judged, 1) if pf.audit_quota > 0 and len(plan) < limit else []
+        pf.audit_quota -= len(audits)
+    else:
+        judged = {h.post_id: CardJudgement(post_id=h.post_id, label="非面经" if h.post_id in known else "面经",
+                                           confidence=1.0, reason="未启用预筛", source="rule") for h in hits}
+        plan = [(h, judged[h.post_id]) for h in sorted(hits, key=lambda x: x.rank) if h.post_id not in known][:limit]
+        audits = []
+    planned = {h.post_id for h, _ in plan}
+    audit_ids = {h.post_id for h in audits}
+    store.record_cards([CardDecision(post_id=h.post_id, keyword=kw, title=h.title, rank=h.rank, likes=h.likes,
+                                     label=judged[h.post_id].label, confidence=judged[h.post_id].confidence,
+                                     source=judged[h.post_id].source, reason=judged[h.post_id].reason,
+                                     planned=h.post_id in planned, audit=h.post_id in audit_ids) for h in hits])
+    r.filtered = len(hits) - len(known) - len(planned)
+    worth = sum(1 for h in hits if judged[h.post_id].label != "非面经")
+    on_progress(f"🧹 预筛「{kw}」：{len(hits)} 张卡片 → 点开 {len(planned)} 篇"
+                + (f" + 抽查 {len(audit_ids)} 篇" if audit_ids else "")
+                + f"（已在库 {len(known)}，判为不值得点 {r.filtered - len(audit_ids)}）")
+
+    for h in [h for h, _ in plan] + audits:
         if r.new >= limit:
             r.complete = False
             break
-        if store.has_post(hit.post_id):
-            r.skipped += 1
-            continue
         try:
-            raw = fetch_post(page, hit)
+            raw = open_from_search(page, h, human, read=True, read_base=read_base)
             store.insert_post(raw)
-            imgs = download_images(raw, settings.images_dir())
+            imgs = download_images(page, raw, settings.images_dir(), human)
             store.save_images(raw.post_id, [Image(post_id=raw.post_id, idx=i.idx, path=i.path, url=i.url)
                                             for i in imgs])
+            store.mark_card_clicked(h.post_id, kw)
             r.new += 1
-            on_progress(f"  [{r.new}] {raw.post_id} {raw.title[:30]}（{len(imgs)} 图）")
+            r.clicked += 1
+            tag = "（抽查）" if h.post_id in audit_ids else f"（{judged[h.post_id].label}）"
+            on_progress(f"  [{r.new}] {raw.title[:28]} {tag} {len(imgs)} 图")
         except BlockedError:
             raise
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             r.failed += 1
-            log.warning("抓取失败 %s: %s", hit.post_id, e)
-        time.sleep(random.uniform(*delay))
+            log.warning("点开失败 %s: %s", h.post_id, e)
+        finally:
+            close_note(page, human)
+        human.pause(sum(delay) / 2, delay[0], delay[1] * 2)
+    if worth > limit and r.new >= limit:
+        r.complete = False
     store.record_keyword_run(kw, r.found, r.new)
-    on_progress(f"✓「{kw}」完成：新增 {r.new} 篇，已存在跳过 {r.skipped}")
+    on_progress(f"✓「{kw}」本次新增 {r.new} 篇" + ("" if r.complete else "（达到上限，下一轮继续）"))
     return r
 
 
-def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: bool = True,
-           delay: tuple[float, float] = (2, 5), on_progress: Callable[[str], None] = print) -> dict:
-    """命令行入口：多个关键词共用一个浏览器，总共最多新增 limit 篇。"""
+def scrape(store, keywords: list[str], limit: int, per_keyword: int, headless: bool = False,
+           delay: tuple[float, float] = (2, 6), on_progress: Callable[[str], None] = print,
+           llm=None, policies: Optional[Policies] = None) -> dict:
+    """命令行入口：多个关键词共用一个浏览器，总共最多新增 limit 篇；换词之间休息。"""
     from infra.browser import BlockedError
+    pol = policies or settings.policies()
+    pf = make_prefilter(store, pol, llm)
     new = skipped = failed = 0
     with scrape_session(headless, on_progress) as page:
+        human = page._mianjin_human
         try:
-            for kw in keywords:
+            for i, kw in enumerate(keywords):
                 if new >= limit:
                     break
-                r = scrape_keyword(page, store, kw, limit - new, per_keyword, delay, on_progress)
+                if i:
+                    lo, hi = pol.scrape.keyword_break
+                    on_progress(f"☕ 换词前休息一下…")
+                    human.pause((lo + hi) / 2, lo, hi * 1.5)
+                r = scrape_keyword(page, store, kw, limit - new, per_keyword, delay, on_progress, pf,
+                                   pol.scrape.read_base_seconds)
                 new, skipped, failed = new + r.new, skipped + r.skipped, failed + r.failed
         except BlockedError as e:
-            on_progress(f"⚠️ 触发风控（{e}），已停止。请加 --no-headless 手动处理验证码/登录后重跑。")
+            on_progress(f"⚠️ 触发风控（{e}），已停止。请在浏览器里处理验证码或登录，{pol.scrape.captcha_cooldown_hours:g} 小时后再跑。")
     return {"new": new, "skipped": skipped, "failed": failed}

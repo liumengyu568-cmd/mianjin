@@ -2,7 +2,22 @@ pipeline_version: "chunk-v1"
 scrape:
   per_run_limit: 50
   per_keyword: 20
-  delay_seconds: [2, 5]
+  delay_seconds: [2, 6]          # 两篇之间额外间隔（不含阅读停留）
+  round_limit: 15                # 每轮最多点开
+  daily_cap: 80                  # 每天最多点开（含漏检抽查）
+  active_hours: [9, 23]          # 只在 9:00–23:00 跑
+  keyword_break: [60, 180]       # 换关键词休息 1–3 分钟
+  captcha_cooldown_hours: 6      # 触发验证码后至少冷却 6 小时
+  read_base_seconds: 8           # 阅读停留基准，按字数和图片数增加，长尾随机
+prefilter:
+  enabled: true
+  min_conf: 0.6
+  include_suspect: true          # 「疑似」仅在还有点击预算时点
+  saturation_run: 8              # 连续 8 张不值得点 → 提前换词
+  audit_per_week: 4              # 每周漏检抽查
+  fallback_budget: 3             # DeepSeek 不可用时每个词最多点 3 篇
+  examples_k: 8
+  exclude_words: [招聘, 内推, 急招, 诚招, 求指点, 改简历, 简历修改, 训练营, 课程, 求助, 避雷, 找继任, 招人, 带教]
 ocr:
   min_width: 200
   min_height: 200

@@ -18,6 +18,9 @@ class SearchHit(BaseModel):
     author_name: str = ""
     keyword: str = ""
     xsec_token: str = ""
+    likes: int = 0
+    note_type: str = ""          # normal（图文）/ video
+    rank: int = 0                # 在搜索结果中的位置
 
 
 class RawPost(BaseModel):

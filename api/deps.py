@@ -36,5 +36,5 @@ def get_queue():
                 from api.routes_admin import run_build
                 from infra.ocr import ocr_image
                 _queue = ScrapeQueue(d.store, d.policies, build_fn=lambda mode, log: run_build(mode, log),
-                                     ocr_fn=ocr_image)
+                                     ocr_fn=ocr_image, llm=d.llm)
     return _queue
