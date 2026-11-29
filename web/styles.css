@@ -129,3 +129,7 @@ dialog p { font-size: 16px; line-height: 1.8; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .appliance[data-state='ready'] .bread { transform: translateY(-17%); }
 }
+
+/* 测试控制台入口：只在首页右下角，弱化显示 */
+.console-link { position: fixed; right: 14px; bottom: 10px; font-size: 12px; color: var(--muted); opacity: .28; text-decoration: none; letter-spacing: 1px; transition: opacity .2s; }
+.console-link:hover, .console-link:focus-visible { opacity: .9; }
