@@ -55,3 +55,26 @@ def test_build_result_claims_and_analysis(indexed):
 def test_empty_and_notice():
     r = build_result("x", [], None, ["已放宽"], [], 3, notice="总结暂时没有生成成功")
     assert r["posts"] == [] and r["claims"] == [] and r["relaxations"] == ["已放宽", "总结暂时没有生成成功"]
+
+
+def test_post_sections_verbatim_and_grouped(indexed):
+    from api.routes_v2 import post_payload
+    store, _ = indexed
+    for p in store.posts_in_status("indexed"):
+        qs = store.get_questions(post_id=p.post_id)
+        pv = build_post_view(p.post_id, store, {qs[1].qid})
+        out = post_payload(store, pv, "http://127.0.0.1:8000")
+        doc = store.get_canonical(p.post_id)
+        secs = out["sections"]
+        lines = [l for s in secs for l in s["lines"]]
+        assert [l["text"] for l in lines] == doc.lines[1:]            # 除标题外逐行、逐字、按顺序
+        assert any(l["hit"] for l in lines)
+        assert any(l["event"] for l in lines)
+        kinds = [s["kind"] for s in secs]
+        if any(r.src == "ocr" for r in doc.line_map):
+            imgs = [s for s in secs if s["kind"] == "image"]
+            assert [s["label"] for s in imgs] == ["图 1", "图 2"] and imgs[0]["imageUrl"].startswith("http://")
+        else:
+            assert kinds == ["body"]
+        all_q = {q for l in lines for q in l["qids"]}
+        assert {q.qid for q in qs} <= all_q

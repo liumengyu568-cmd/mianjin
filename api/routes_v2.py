@@ -116,6 +116,55 @@ def build_result(query: str, posts: list[dict], answer: Optional[Answer], relaxa
             "relaxations": rel}
 
 
+def post_sections(doc, events: list, questions: list, images: list, hit_qids: set[str], post_id: str,
+                  base_url: str) -> list[dict]:
+    """按出处分区的逐字原文：正文一区、每张图一区（附原图链接）。
+    每行带它所属的题目 qid、是否命中、所在面试场次的开头标记；文字一律取自规范原文，不做任何改写。"""
+    if doc is None:
+        return []
+    line_q: dict[int, list] = {}
+    for q in questions:
+        for ln in range(q.line_start, q.line_end + 1):
+            line_q.setdefault(ln, []).append(q)
+    ev_start = {}
+    for e in events:
+        label = " · ".join(x for x in (e.company_raw, e.round, e.duration) if x) or "面试记录"
+        ev_start.setdefault(e.line_start, label)
+    sections: list[dict] = []
+    by_img: dict[int, dict] = {}
+    for ref in doc.line_map:
+        if ref.src == "title":
+            continue
+        qs = line_q.get(ref.line, [])
+        line = {"n": ref.line, "text": doc.lines[ref.line], "qids": [q.qid for q in qs],
+                "hit": any(q.qid in hit_qids for q in qs), "meta": bool(qs) and all(q.is_meta for q in qs),
+                "event": ev_start.get(ref.line)}
+        if ref.src == "body":
+            if not sections or sections[-1]["kind"] != "body":
+                sections.append({"kind": "body", "label": "正文", "lines": []})
+            sections[-1]["lines"].append(line)
+        else:
+            sec = by_img.get(ref.img_idx)
+            if sec is None:
+                sec = by_img[ref.img_idx] = {"kind": "image", "label": f"图 {ref.img_idx + 1}", "imgIdx": ref.img_idx,
+                                             "imageUrl": f"{base_url}/api/image/{post_id}/{ref.img_idx}", "lines": []}
+            sec["lines"].append(line)
+    for im in images:                       # 识别不出文字的内容图也展示出来；头像/图标（skipped）不展示
+        if not im.skipped and im.idx not in by_img and im.path:
+            by_img[im.idx] = {"kind": "image", "label": f"图 {im.idx + 1}", "imgIdx": im.idx,
+                              "imageUrl": f"{base_url}/api/image/{post_id}/{im.idx}", "lines": []}
+    return sections + [by_img[k] for k in sorted(by_img)]
+
+
+def post_payload(store, pv: PostView, base_url: str) -> dict:
+    out = post_to_front(pv, _title_tags(store, pv.post_id), base_url)
+    hits = {q.qid for e in pv.events for q in e.questions if q.hit}
+    out["sections"] = post_sections(store.get_canonical(pv.post_id), store.get_events(pv.post_id),
+                                    store.get_questions(post_id=pv.post_id), store.get_images(pv.post_id),
+                                    hits, pv.post_id, base_url)
+    return out
+
+
 # ── 接口 ─────────────────────────────────────────────────────
 
 class SearchReq(BaseModel):
@@ -154,7 +203,7 @@ async def search(req: SearchReq, request: Request):
                     relax = list(data.get("relax_log") or [])
                     for m in relax:
                         put("relaxation", {"message": m})
-                    posts = [post_to_front(PostView(**p), _title_tags(d.store, p["post_id"]), base_url)
+                    posts = [post_payload(d.store, PostView(**p), base_url)
                              for p in data["posts"]]
                     put("progress", {"stage": "backtrack", "message": f"找到 {len(posts)} 篇原帖", "progress": .55})
                 elif event == "done":
@@ -195,4 +244,4 @@ def get_post(post_id: str, request: Request):
     if not d.store.get_post(post_id):
         raise HTTPException(404, "post not found")
     pv = build_post_view(post_id, d.store)
-    return post_to_front(pv, _title_tags(d.store, post_id), str(request.base_url).rstrip("/"))
+    return post_payload(d.store, pv, str(request.base_url).rstrip("/"))

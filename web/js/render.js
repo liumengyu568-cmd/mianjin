@@ -24,6 +24,7 @@ function sampleNote(result) {
 
 export function renderSummary(container, result, query, handlers) {
   container.replaceChildren();
+  container.classList.remove('wide');
   const heading = element('h1', '', result.title || query);
   heading.tabIndex = -1;
   container.append(heading, element('p', 'eyebrow', '系统 · 面经总结'));
@@ -94,6 +95,15 @@ export function renderPost(container, result, postId, targetQid, handlers) {
     dl.append(element('dt', '', name), element('dd', '', fieldText(value) + provenance));
   }
   details.append(dl); container.append(details);
+  if (Array.isArray(post.sections) && post.sections.length) {
+    const target = renderSections(container, post, targetQid);
+    const foot = element('div', 'post-foot');
+    const source = sourceLink(post.sourceUrl, '查看小红书原帖');
+    if (source) foot.append(source);
+    container.append(foot);
+    return { heading, target };
+  }
+  container.classList.remove('wide');
   let target;
   for (const event of post.events) {
     if (post.events.length > 1) container.append(element('h2', 'event-title', event.round || '面试记录'));
@@ -124,4 +134,62 @@ export function renderPost(container, result, postId, targetQid, handlers) {
   if (source) foot.append(source);
   container.append(foot);
   return { heading, target };
+}
+
+
+// 按出处分区展示逐字原文：正文一区、每张图一区（左图右文）。文字只用 textContent 插入，不做任何改写。
+function renderSections(container, post, targetQid) {
+  container.classList.add('wide');
+  const qinfo = new Map();
+  for (const event of post.events) for (const q of event.questions) qinfo.set(q.qid, q);
+  const nav = element('nav', 'section-nav');
+  nav.setAttribute('aria-label', '原文分区');
+  const hitCount = post.sections.map(sec => sec.lines.filter(l => l.hit).length);
+  post.sections.forEach((sec, i) => {
+    const a = element('a', hitCount[i] ? 'has-hit' : '', sec.label + (hitCount[i] ? ` · 命中 ${hitCount[i]}` : ''));
+    a.href = `#sec-${i}`;
+    a.addEventListener('click', event => {
+      event.preventDefault();
+      document.getElementById(`sec-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    nav.append(a);
+  });
+  container.append(nav);
+  let target;
+  post.sections.forEach((sec, i) => {
+    const section = element('section', `source-section ${sec.kind}`);
+    section.id = `sec-${i}`;
+    const head = element('h2', 'section-title', sec.label);
+    head.append(element('span', 'section-kind', sec.kind === 'image' ? 'OCR 识别原文 · 与原图对照' : '帖子正文 · 逐字原文'));
+    section.append(head);
+    const textCol = element('div', 'source-lines');
+    if (!sec.lines.length) textCol.append(element('p', 'source-empty', '这张图没有识别出文字，请直接看原图。'));
+    for (const line of sec.lines) {
+      if (line.event) textCol.append(element('p', 'event-marker', `系统 · ${line.event}`));
+      const row = element('div', 'source-line');
+      row.dataset.line = String(line.n);
+      if (line.qids.length) { row.dataset.qids = line.qids.join(' '); row.classList.add('in-question'); }
+      if (line.meta) row.classList.add('meta');
+      const text = element(line.hit || line.qids.includes(targetQid) ? 'mark' : 'span', '', line.text);
+      row.append(text);
+      const follow = line.qids.map(id => qinfo.get(id)?.followUp).find(Boolean);
+      if (follow) row.title = `系统标注 · 追问 ${follow.target}（${follow.relation}）`;
+      if (!target && targetQid && line.qids.includes(targetQid)) { target = row; row.tabIndex = -1; row.classList.add('focused'); }
+      textCol.append(row);
+    }
+    if (sec.kind === 'image') {
+      const pair = element('div', 'image-pair');
+      const fig = element('figure', 'source-figure');
+      const href = safeUrl(sec.imageUrl);
+      if (href) {
+        const link = element('a'); link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        const img = element('img'); img.src = href; img.alt = `${post.title} · ${sec.label} 原图`; img.loading = 'lazy';
+        link.append(img); fig.append(link);
+        fig.append(element('figcaption', '', '点击查看大图'));
+      }
+      pair.append(fig, textCol); section.append(pair);
+    } else section.append(textCol);
+    container.append(section);
+  });
+  return target;
 }

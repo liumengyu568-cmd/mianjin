@@ -133,3 +133,24 @@ dialog p { font-size: 16px; line-height: 1.8; }
 /* 测试控制台入口：只在首页右下角，弱化显示 */
 .console-link { position: fixed; right: 14px; bottom: 10px; font-size: 12px; color: var(--muted); opacity: .28; text-decoration: none; letter-spacing: 1px; transition: opacity .2s; }
 .console-link:hover, .console-link:focus-visible { opacity: .9; }
+
+/* 帖子原文：按出处分区（正文 / 每张图左图右文） */
+.reading-content.wide { max-width: 1120px; }
+.section-nav { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 28px 0 8px; padding: 12px 0; background: linear-gradient(var(--paper) 80%, transparent); }
+.section-nav a { font-size: 15px; color: #806d55; text-decoration: none; padding: 4px 14px; border: 1px solid #e3d6bf; border-radius: 999px; background: #fffdf7; }
+.section-nav a.has-hit { border-color: #e7c766; background: #fff6d9; }
+.source-section { margin: 34px 0 10px; padding: 26px 28px; border: 1px solid #ece1cc; border-radius: 22px; background: #fffdf8; scroll-margin-top: 70px; }
+.section-title { display: flex; align-items: baseline; gap: 14px; margin: 0 0 18px; font-size: 24px !important; }
+.section-kind { font-size: 13px; color: var(--muted); letter-spacing: .04em; }
+.image-pair { display: grid; grid-template-columns: minmax(220px, 360px) 1fr; gap: 28px; align-items: start; }
+.source-figure { margin: 0; position: sticky; top: 70px; }
+.source-figure img { display: block; width: 100%; max-height: 72vh; object-fit: contain; border-radius: 14px; border: 1px solid #ece1cc; background: #fff; }
+.source-figure figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: center; }
+.source-lines { min-width: 0; }
+.source-line { scroll-margin-top: 90px; padding: 4px 0 4px 14px; border-left: 3px solid transparent; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; }
+.source-line.in-question { border-left-color: #eadcc2; }
+.source-line.meta { color: #9d8f7c; }
+.source-line mark { color: inherit; background: linear-gradient(transparent 60%, #f6dd7a80 60%, #f6dd7a80 94%, transparent 94%); }
+.source-line.focused { border-left-color: var(--gold); animation: focus-glow 1.4s ease; }
+.event-marker { margin: 18px 0 6px; font-size: 13px; color: #937c59; letter-spacing: .04em; }
+.source-empty { color: var(--muted); font-size: 15px; }

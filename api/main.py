@@ -20,6 +20,18 @@ app.include_router(routes_search.router, prefix="/api")
 app.include_router(routes_post.router, prefix="/api")
 app.include_router(routes_v2.router, prefix="/api")
 app.include_router(routes_admin.router, prefix="/api")
+
+
+@app.middleware("http")
+async def _no_stale_assets(request, call_next):
+    """页面与 JS/CSS 每次都向服务器确认是否有更新（ETag 未变时返回 304，不重复下载），
+    避免前端改版后浏览器还在用缓存里的旧模块。"""
+    resp = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        resp.headers.setdefault("Cache-Control", "no-cache")
+    return resp
+
+
 WEB = ROOT / "web"
 ADMIN_WEB = ROOT / "admin_web"
 app.mount("/static", StaticFiles(directory=WEB), name="static")
