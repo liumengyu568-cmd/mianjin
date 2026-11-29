@@ -21,12 +21,12 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 
 ## 页面
 
-`scripts/run_server.py` 启动后：
+`scripts/run_server.py` 启动用户端（8000），`scripts/run_admin.py` 启动测试控制台（8001，抓取队列 worker 只在这里运行）：
 
 | 地址 | 页面 |
 | --- | --- |
 | http://127.0.0.1:8000/ | 面筋主页（水彩手写版前端，`web/index.html` + `web/js/`），接口 `/api/v2/search`、`/api/v2/post/{id}` |
-| http://127.0.0.1:8000/admin | 测试控制台（抓取队列、查看结果、归库、人工通过） |
+| http://127.0.0.1:8001/ | 测试控制台（独立服务 `scripts/run_admin.py`：抓取队列、查看结果、归库、人工通过、预筛效果） |
 | http://127.0.0.1:8000/legacy | 旧版搜索页（对照用，接口 `/api/search`） |
 
 前端说明与接口契约见 `docs/前端说明.md`；`web/config.js` 的 `mode` 改成 `demo` 可离线演示。
@@ -46,7 +46,7 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 
 ## 测试控制台（推荐）
 
-`scripts/run_server.py` 启动后打开 http://127.0.0.1:8000/admin：
+`scripts/run_admin.py` 启动后打开 http://127.0.0.1:8001/：
 
 - **① 发起抓取**：从右侧关键词池把未抓取的关键词移到左侧，点「加入抓取队列」。后台 worker 串行逐个关键词执行
   搜索 → 抓详情 →（本轮结束后）本地 OCR → 自动归库；每轮最多新增 N 篇，队列还有任务时按轮间隔自动开下一轮；

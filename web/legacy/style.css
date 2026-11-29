@@ -1,0 +1,79 @@
+:root {
+  --paper: #fbf6ee; --ink: #4a3b2c; --muted: #9a8a76; --line: #eadfce;
+  --toast: #e6a861; --jam: #c8486a; --sys: #f3efe6; --ai: #eef3f6; --hit: #fff1d6;
+  --radius: 16px;
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  background-image: radial-gradient(circle at 15% 10%, #f7e7d3 0, transparent 40%),
+                    radial-gradient(circle at 85% 30%, #f5ece0 0, transparent 35%); min-height: 100vh; }
+.wrap { max-width: 880px; margin: 0 auto; padding: 32px 18px 80px; position: relative; }
+.hero { text-align: center; }
+.hero h1 { font-family: "Songti SC", "STSong", serif; font-size: 52px; margin: 8px 0 0; letter-spacing: 6px; color: #8a5a2c; }
+.slogan { color: var(--muted); margin: 6px 0 0; letter-spacing: 2px; }
+
+.stage { text-align: center; margin-top: 8px; }
+.toaster { width: min(320px, 80vw); height: auto; overflow: visible; }
+.toast { transform: translateY(40px); transition: transform .5s cubic-bezier(.3,1.6,.5,1); }
+.toaster.baking .coil { animation: glow 1s ease-in-out infinite; }
+.toaster.baking { animation: wobble 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.toaster.baking .steam { opacity: .8; animation: rise 2s ease-in-out infinite; }
+.toaster.popped .toast { transform: translateY(-34px) rotate(-4deg); }
+.toaster.burnt .toast path:first-child { fill: #5a3b25; }
+.toaster.burnt .toast { transform: translateY(-6px); }
+.toaster.empty .toast { opacity: 0; }
+.toaster.empty .plate { opacity: 1; }
+@keyframes glow { 0%,100% { opacity: .2 } 50% { opacity: .95 } }
+@keyframes wobble { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-1deg) } 75% { transform: rotate(1deg) } }
+@keyframes rise { 0% { transform: translateY(6px); opacity: 0 } 50% { opacity: .8 } 100% { transform: translateY(-10px); opacity: 0 } }
+.status { color: var(--muted); min-height: 1.4em; margin: 4px 0 14px; }
+
+.search { display: flex; gap: 8px; flex-wrap: wrap; background: #fff; padding: 8px; border-radius: 999px;
+  box-shadow: 0 6px 24px rgba(138, 90, 44, .08); border: 1px solid var(--line); }
+.search input { flex: 1 1 260px; min-width: 0; border: 0; outline: 0; font-size: 15px; padding: 10px 14px; background: transparent; color: var(--ink); }
+.search select { border: 0; background: var(--sys); border-radius: 999px; padding: 0 12px; color: var(--ink); }
+.search button { border: 0; border-radius: 999px; padding: 10px 22px; background: var(--toast); color: #fff; font-size: 15px; cursor: pointer; }
+.search button:disabled { opacity: .6; cursor: wait; }
+
+.jam { position: absolute; right: 18px; top: 34px; background: none; border: 0; cursor: pointer; color: var(--jam); display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+.jam svg { width: 34px; height: 42px; }
+
+.results { margin-top: 28px; }
+.relax { background: #fff8ea; border: 1px dashed #e6c48d; border-radius: 12px; padding: 10px 14px; color: #8a6a3a; font-size: 14px; margin-bottom: 12px; }
+.tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tab { border: 0; background: none; padding: 10px 16px; font-size: 15px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.tab.active { color: var(--ink); border-color: var(--toast); }
+.tab:disabled { opacity: .4; cursor: default; }
+
+.card { background: #fff; border-radius: var(--radius); border: 1px solid var(--line); padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(138,90,44,.04); }
+.note { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+.block .kind { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--sys); color: #7a6a56; margin-bottom: 8px; }
+.block.ai { background: var(--ai); position: relative; }
+.block.ai::after { content: "AI 分析，非面经原文"; position: absolute; right: 12px; top: 12px; font-size: 11px; color: #5c7a8a; background: #fff; padding: 2px 6px; border-radius: 6px; }
+.block p { margin: 0 0 8px; line-height: 1.75; white-space: pre-wrap; }
+.cite { display: inline-block; font-size: 12px; margin: 2px 4px 0 0; padding: 1px 8px; border-radius: 999px; border: 1px solid #e6c48d; color: #8a5a2c; background: #fffaf0; cursor: pointer; }
+.cite:hover { background: var(--hit); }
+.refine { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.refine button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; color: var(--ink); }
+
+.post h3 { margin: 0 0 4px; font-size: 16px; }
+.post .meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.post .meta a { color: var(--muted); }
+.sys { background: var(--sys); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: #6d5e4b; margin: 10px 0 6px; }
+.sys::before { content: "系统"; font-size: 11px; background: #fff; border-radius: 4px; padding: 1px 5px; margin-right: 6px; color: var(--muted); }
+.q { padding: 6px 10px 6px 14px; border-left: 3px solid transparent; border-radius: 6px; margin: 2px 0; line-height: 1.7; white-space: pre-wrap; transition: background .6s; }
+.q.hit { border-left-color: var(--toast); background: #fffaf2; }
+.q.meta-q { color: #a39684; }
+.q.flash { background: #ffe3a8; }
+.q .fu { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.q .fu.explicit { border-left: 2px solid #b98a5a; padding-left: 6px; }
+.q .fu.analysed { border-left: 2px dashed #c9b79c; padding-left: 6px; }
+.q .fu::before { content: "系统 · "; }
+.q .img-btn { font-size: 11px; margin-left: 6px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.q.indent { margin-left: 18px; }
+.empty-msg { text-align: center; color: var(--muted); padding: 30px 0; }
+dialog { border: 0; border-radius: var(--radius); max-width: min(720px, 92vw); padding: 18px; }
+dialog img { max-width: 100%; border-radius: 8px; }
+@media (max-width: 560px) { .hero h1 { font-size: 40px; } .jam { top: 10px; right: 8px; } }
+.admin-link { position: absolute; left: 18px; top: 40px; font-size: 12px; color: var(--muted); }
