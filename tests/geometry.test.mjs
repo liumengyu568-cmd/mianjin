@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('../web/styles.css', import.meta.url), 'utf8');
-const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../web_v3/styles.css', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../web_v3/index.html', import.meta.url), 'utf8');
 const rule = selector => css.slice(css.indexOf(selector + ' {')).split('}')[0];
 const value = (source, property) => Number(source.match(new RegExp(`(?:^|[;{])\\s*${property}:\\s*(-?[\\d.]+)%`))[1]);
 

@@ -1,12 +1,12 @@
 import { cp, mkdir, rm, readFile, writeFile, readdir } from 'node:fs/promises';
 await rm(new URL('../dist', import.meta.url), { recursive: true, force: true });
 await mkdir(new URL('../dist', import.meta.url), { recursive: true });
-await cp(new URL('../web', import.meta.url), new URL('../dist', import.meta.url), { recursive: true });
+await cp(new URL('../web_v3', import.meta.url), new URL('../dist', import.meta.url), { recursive: true });
 console.log('Built static frontend in dist/');
 
 // Dependency order for this small, fixed ES-module graph. Keep the normal
 // modules for development; provide a self-contained offline demo for delivery.
-const root = new URL('../web/', import.meta.url);
+const root = new URL('../web_v3/', import.meta.url);
 let html = await readFile(new URL('index.html', root), 'utf8');
 const css = await readFile(new URL('styles.css', root), 'utf8');
 const config = await readFile(new URL('config.js', root), 'utf8');

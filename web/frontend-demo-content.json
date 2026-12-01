@@ -1,0 +1,433 @@
+{
+ "companies": [
+  {
+   "id": "bytedance",
+   "name": "字节",
+   "aliases": [
+    "字节跳动",
+    "bytedance",
+    "抖音",
+    "豆包",
+    "aime"
+   ],
+   "artCrops": [
+    [
+     34,
+     276,
+     728,
+     507
+    ],
+    [
+     810,
+     198,
+     660,
+     585
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "tencent",
+   "name": "腾讯",
+   "aliases": [
+    "tencent"
+   ],
+   "artCrops": [
+    [
+     24,
+     254,
+     708,
+     547
+    ],
+    [
+     797,
+     345,
+     702,
+     456
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "alibaba",
+   "name": "阿里",
+   "aliases": [
+    "阿里巴巴",
+    "alibaba",
+    "淘天",
+    "蚂蚁"
+   ],
+   "artCrops": [
+    [
+     36,
+     178,
+     703,
+     635
+    ],
+    [
+     796,
+     287,
+     701,
+     526
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "zhipu",
+   "name": "智谱",
+   "aliases": [
+    "智谱AI",
+    "zhipu",
+    "glm"
+   ],
+   "artCrops": [
+    [
+     51,
+     251,
+     683,
+     548
+    ],
+    [
+     804,
+     266,
+     657,
+     498
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "kimi",
+   "name": "KIMI",
+   "aliases": [
+    "kimi",
+    "月之暗面",
+    "moonshot"
+   ],
+   "artCrops": [
+    [
+     17,
+     211,
+     711,
+     578
+    ],
+    [
+     795,
+     302,
+     697,
+     475
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "minimax",
+   "name": "MINIMAX",
+   "aliases": [
+    "minimax",
+    "稀宇"
+   ],
+   "artCrops": [
+    [
+     44,
+     273,
+     686,
+     484
+    ],
+    [
+     803,
+     322,
+     676,
+     435
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "xiaohongshu",
+   "name": "小红书",
+   "aliases": [
+    "xhs",
+    "rednote"
+   ],
+   "artCrops": [
+    [
+     30,
+     216,
+     698,
+     601
+    ],
+    [
+     779,
+     276,
+     718,
+     524
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  },
+  {
+   "id": "baidu",
+   "name": "百度",
+   "aliases": [
+    "baidu",
+    "文心",
+    "文心一言",
+    "千帆"
+   ],
+   "artCrops": [
+    [
+     27,
+     101,
+     690,
+     793
+    ],
+    [
+     776,
+     320,
+     723,
+     574
+    ]
+   ],
+   "artSize": [
+    1536,
+    1024
+   ]
+  }
+ ],
+ "posts": {
+  "bytedance": [
+   {
+    "position": "面试岗位：字节跳动-AI产品经理-Aime",
+    "reflection": [
+     "投递了之后一直没信，突然被捞起来面试.......",
+     "面试官主要问了两个项目，感觉自己表达乱乱的。尤其是在讲述项目或者回答追问的时候，不要铺垫太长，核心要体现自己的判断取舍。不过也通过面试官的盘问，发现了一些可以补足的思考视角🤔。"
+    ],
+    "questions": [
+     "请做一个自我介绍。",
+     "XX 项目是怎么搭起来的？有研发支持吗？用了什么工具？为什么选择 Workflow？",
+     "你简历上写的 Workflow 设计和 Skill 编排，具体是什么关系？这些 Skill 怎么串起来？",
+     "你这里说的 Workflow 怎么实现的？",
+     "为什么选择做一个 Agent？做完之后接入了什么平台？用户以什么形式使用？",
+     "如果每个细分场景都做成 Agent，团队里的 Agent 会不会越来越多？怎么判断取舍？",
+     "你怎么理解 Agent 和 Skill 的区别？",
+     "另一个 XX 项目里，你们按什么逻辑拆分用户场景？具体分了哪些类别？",
+     "这些类别是怎么归纳出来的？",
+     "知识路由为什么这么分？",
+     "评测这块你具体做了什么？你主要负责构建评测集吗？",
+     "评测集里的题目是怎么分布的？评测维度和评分标准怎么定？"
+    ],
+    "followups": [
+     "产品目前处于什么阶段？接下来会重点探索哪些方向？",
+     "它和公司内另一款 AI 助手怎么协作？两款产品未来的定位有什么区别？"
+    ],
+    "tags": "#秋招有路子 #秋招每周复盘 #AI产品经理 #AI产品经理面试 #产品经理面试 #字节跳动AI产品经理 #字节跳动 #27秋招 #27届秋招#互联网大厂",
+    "id": "aime",
+    "title": "字节跳动 · AI 产品经理 · Aime",
+    "imageCount": 4,
+    "date": null
+   },
+   {
+    "id": "blank-2",
+    "title": "字节 · 下一篇面试记录",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   }
+  ],
+  "tencent": [
+   {
+    "id": "blank-1",
+    "title": "腾讯 · 面试原帖",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   },
+   {
+    "id": "blank-2",
+    "title": "腾讯 · 下一篇面试记录",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   }
+  ],
+  "alibaba": [
+   {
+    "id": "blank-1",
+    "title": "阿里 · 面试原帖",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   },
+   {
+    "id": "blank-2",
+    "title": "阿里 · 下一篇面试记录",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   }
+  ],
+  "zhipu": [
+   {
+    "id": "blank-1",
+    "title": "智谱 · 面试原帖",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   },
+   {
+    "id": "blank-2",
+    "title": "智谱 · 下一篇面试记录",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   }
+  ],
+  "kimi": [
+   {
+    "id": "growth",
+    "title": "月之暗面增长投放四面面经",
+    "partial": true,
+    "date": null,
+    "body": [
+     "四次面试均为业务面 写个面经给自己攒攒人品",
+     "Timeline二编：六月中下旬一二面对横向挂，七月重新捞我之后再走新一轮流程。",
+     "因为面试会议的命名为初试—复试—终试—终试，我误以为是1234面[皱眉R] 所以应该是只有两面，大家不要被这个吓到"
+    ],
+    "imageCount": 1
+   },
+   {
+    "id": "product",
+    "title": "Kimi AI产品经理新鲜面经（已复盘）",
+    "partial": true,
+    "date": null,
+    "body": [
+     "#howto用AI抢救一切 #AI不焦虑howto #产品经理面试 #ai产品经理 #ai产品面试 #ai产品经理入门 #ai产品经理面经"
+    ],
+    "imageCount": 12
+   }
+  ],
+  "minimax": [
+   {
+    "id": "blank-1",
+    "title": "MINIMAX · 面试原帖",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   },
+   {
+    "id": "blank-2",
+    "title": "MINIMAX · 下一篇面试记录",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   }
+  ],
+  "xiaohongshu": [
+   {
+    "id": "blank-1",
+    "title": "小红书 · 面试原帖",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   },
+   {
+    "id": "blank-2",
+    "title": "小红书 · 下一篇面试记录",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   }
+  ],
+  "baidu": [
+   {
+    "id": "blank-1",
+    "title": "百度 · 面试原帖",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   },
+   {
+    "id": "blank-2",
+    "title": "百度 · 下一篇面试记录",
+    "template": true,
+    "reflection": [],
+    "questions": [],
+    "followups": [],
+    "tags": "",
+    "imageCount": 4,
+    "date": null
+   }
+  ]
+ }
+}

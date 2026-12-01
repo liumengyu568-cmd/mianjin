@@ -21,16 +21,19 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 
 ## 页面
 
-`scripts/run_server.py` 启动后（一个端口 8000）：
+`scripts/run_server.py` 启动后（端口 8000）：
 
 | 地址 | 页面 |
 | --- | --- |
-| http://127.0.0.1:8000/ | 面筋主页（水彩手写版前端，`web/index.html` + `web/js/`），接口 `/api/v2/search`、`/api/v2/post/{id}` |
-| http://127.0.0.1:8000/admin | 测试控制台（主页右下角淡色「控制台」入口；抓取队列、查看结果、归库、人工通过、预筛效果） |
-| http://127.0.0.1:8000/legacy | 旧版搜索页（对照用，接口 `/api/search`） |
+| http://127.0.0.1:8000/ | 面筋主页（杂志风格前端，`web/index.template.html`，每次请求注入库里的最新面经） |
+| http://127.0.0.1:8000/admin | 测试控制台（抓取队列、查看结果、归库、人工通过、预筛效果） |
+| http://127.0.0.1:8000/v3/ | 上一版前端（水彩手写版，`web_v3/`，对照用） |
 
-前端说明与接口契约见 `docs/前端说明.md`；`web/config.js` 的 `mode` 改成 `demo` 可离线演示。
-前端测试：`node --test tests/*.mjs`。后端适配层在 `api/routes_v2.py`，只做格式转换，不改原文。
+前端由前端 Agent 以单文件 HTML 交付，导入方式与数据字段见 `docs/前端联调说明.md`：
+
+```bash
+.venv/bin/python scripts/import_frontend.py "/path/to/mianjin-complete.html"
+```
 
 ## 抓取防风控与 DeepSeek 预筛
 

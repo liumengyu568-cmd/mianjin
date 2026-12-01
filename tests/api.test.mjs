@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { consumeSSE, validateResult, search, safeUrl } from '../web/js/api.js';
-import { sampleResult } from '../web/js/sample.js';
+import { consumeSSE, validateResult, search, safeUrl } from '../web_v3/js/api.js';
+import { sampleResult } from '../web_v3/js/sample.js';
 
 test('SSE preserves UTF-8, CRLF and multiline JSON across byte fragments', async () => {
   const bytes = new TextEncoder().encode('event: progress\r\ndata: {"message":\r\ndata: "正在回溯原帖"}\r\n\r\nevent: complete\ndata: {"posts":[]}');
