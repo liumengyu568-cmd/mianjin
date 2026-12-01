@@ -9,7 +9,7 @@ from typing import Iterable, Optional
 from sqlalchemy import delete
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from domain.models import (AppSetting, CardDecision, Company, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
+from domain.models import (AppSetting, CardDecision, Company, Note, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
                            PostStatus, Profile, Question, ReviewItem)
 from domain.schemas import CanonicalDoc, LineRef, OcrLineData, RawPost
 from infra import settings
@@ -269,6 +269,47 @@ class Store:
         """优先级高的先执行，同优先级按入队顺序。"""
         t = [x for x in self.tasks(["queued"]) if not exclude or x.id not in exclude]
         return sorted(t, key=lambda x: (-(x.priority or 0), x.id))[0] if t else None
+
+    # ── 笔记 ─────────────────────────────────────────────────
+    def add_note(self, n: Note) -> Note:
+        with self.session() as s:
+            n.created_at = n.updated_at = datetime.now()
+            s.add(n)
+            s.commit()
+            s.refresh(n)
+            return n
+
+    def get_note(self, nid: int) -> Optional[Note]:
+        with self.session() as s:
+            return s.get(Note, nid)
+
+    def update_note(self, nid: int, **fields) -> Optional[Note]:
+        with self.session() as s:
+            n = s.get(Note, nid)
+            if n:
+                for k, v in fields.items():
+                    setattr(n, k, v)
+                n.updated_at = datetime.now()
+                s.add(n)
+                s.commit()
+                s.refresh(n)
+            return n
+
+    def delete_note(self, nid: int) -> bool:
+        with self.session() as s:
+            n = s.get(Note, nid)
+            if not n:
+                return False
+            s.delete(n)
+            s.commit()
+            return True
+
+    def notes(self, post_id: Optional[str] = None) -> list[Note]:
+        with self.session() as s:
+            q = select(Note)
+            if post_id:
+                q = q.where(Note.post_id == post_id)
+            return list(s.exec(q.order_by(Note.created_at)))
 
     # ── 用户关注的公司 ───────────────────────────────────────
     def save_company(self, c: Company) -> Company:

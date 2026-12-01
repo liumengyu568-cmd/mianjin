@@ -441,4 +441,4 @@ document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,sele
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(track){suppressScroll=true;track.scrollTo({left:activeIndex*track.clientWidth,behavior:'instant'});requestAnimationFrame(()=>suppressScroll=false);}},120);});
 window.addEventListener('hashchange',route);hydrate();route();
 })();
-</script><link rel="stylesheet" href="/bridge/follow.css"><script src="/bridge/follow.js"></script></body></html>
+</script><link rel="stylesheet" href="/bridge/follow.css"><script src="/bridge/follow.js"></script><link rel="stylesheet" href="/bridge/notes.css"><script src="/bridge/notes.js"></script></body></html>

@@ -52,16 +52,18 @@ def post_payload(store, post) -> Optional[dict]:
     covered = set()
     for q in qs:
         covered.update(range(q.line_start, q.line_end + 1))
-    questions, nos, followups = [], [], []
+    questions, nos, followups, q_qids, f_qids = [], [], [], [], []
     for q in qs:
         text, no = strip_no(q.text)
         if q.is_meta and "反问" in text:
             rest = re.sub(r"^\s*反问\s*[:：]?\s*", "", text)
             if rest.strip():
                 followups.append(text)
+                f_qids.append(q.qid)
             continue
         questions.append(text)
         nos.append(no)
+        q_qids.append(q.qid)
     tags_line = re.compile(r"^(#\S+\s*)+$")
     reflection = [doc.lines[r.line] for r in doc.line_map
                   if r.src == "body" and r.line not in covered and not tags_line.match(doc.lines[r.line])]
@@ -71,6 +73,7 @@ def post_payload(store, post) -> Optional[dict]:
     return {"id": post.post_id, "title": post.title,
             "date": post.publish_time.strftime("%Y-%m-%d") if post.publish_time else None,
             "reflection": reflection, "questions": questions, "questionNos": nos, "followups": followups,
+            "questionQids": q_qids, "followupQids": f_qids,
             "tags": " ".join("#" + t for t in tags), "imageCount": len(images), "images": images,
             "sourceUrl": post.url}
 

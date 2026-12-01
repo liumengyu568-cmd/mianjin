@@ -1,0 +1,54 @@
+/* 面筋 · 划线笔记与烘焙笔记本：沿用前端的配色变量（--forest / --rust / --rule / --paper / --muted）和按钮样式 */
+mark.mj-hl { background: linear-gradient(transparent 52%, rgba(236, 198, 135, .75) 52%); color: inherit; cursor: pointer; border-radius: 1px; }
+mark.mj-hl.mj-has-note { border-bottom: 1.5px dotted var(--rust, #ac4f2d); }
+mark.mj-hl mark.mj-hl { background: rgba(236, 198, 135, .55); }
+mark.mj-hl:hover { background: rgba(236, 198, 135, .9); }
+@keyframes mj-flash { 0%, 60% { background: rgba(172, 79, 45, .35); } 100% { background: linear-gradient(transparent 52%, rgba(236, 198, 135, .75) 52%); } }
+mark.mj-hl.mj-flash { animation: mj-flash 2.4s ease-out; }
+
+.mj-fab { position: fixed; z-index: 150; padding: 7px 14px; font: 13px/1.4 var(--ui, sans-serif); letter-spacing: .04em;
+  background: var(--forest, #193f30); color: var(--paper, #faf3e6); border: 0; box-shadow: 0 6px 18px #13251f30; cursor: pointer; }
+.mj-fab:hover { background: #30513e; }
+.mj-fab.mj-fab-hint { background: var(--paper, #faf3e6); color: var(--muted, #877b67); border: 1px solid var(--rule, #9b9c7e); cursor: default; opacity: 1; }
+
+.mj-pop { position: fixed; z-index: 160; width: min(400px, 92vw); display: grid; gap: 12px; padding: 18px 20px 16px;
+  background: var(--paper, #faf3e6); color: var(--forest, #193f30); border: 1px solid var(--rule, #9b9c7e);
+  box-shadow: 0 12px 36px #13251f2e; font-family: var(--editorial, serif); }
+.mj-pop-label { margin: 0; font: 11px var(--ui, sans-serif); letter-spacing: .14em; color: var(--muted, #877b67); }
+.mj-pop-quote, .mj-nb-quote { margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--rust, #ac4f2d);
+  font-size: 16px; line-height: 1.8; color: var(--body, #413d30); white-space: pre-line; overflow-wrap: anywhere; }
+.mj-pop-quote { max-height: 28vh; overflow: auto; }
+.mj-pop-text { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; font: 15px/1.7 var(--ui, sans-serif);
+  color: var(--body, #413d30); background: transparent; border: 1px solid var(--rule, #9b9c7e); }
+.mj-pop-text:focus { outline: 2px solid var(--forest, #193f30); outline-offset: 1px; }
+.mj-pop .solid { padding: 8px 18px; font-size: 15px; }
+.mj-pop .underlined { font-size: 15px; }
+.mj-kbd { font: 11px var(--ui, sans-serif); color: var(--muted, #877b67); }
+.mj-danger { color: var(--rust, #ac4f2d); border-color: var(--rust, #ac4f2d); }
+
+.masthead .mj-nb-link { margin-left: auto; font-size: 17px; white-space: nowrap; }
+.masthead .mj-nb-link.current { border-bottom: 1px solid var(--forest, #193f30); }
+.masthead .mj-nb-link:hover { color: var(--rust, #ac4f2d); }
+
+.mj-nb-head { display: block; }
+.mj-nb-head h1 { margin: 0 0 18px; }
+.mj-nb-head p { border-left: 0; padding-left: 0; font-size: 18px; font-weight: 400; color: var(--muted, #877b67); }
+.mj-nb-sort { font: 14px var(--ui, sans-serif); background: transparent; border: 0; border-bottom: 1px solid var(--rule, #9b9c7e); padding: 6px 2px; }
+.mj-nb-export { font-size: 15px; }
+.mj-nb-group { padding: 8px 0 18px; border-bottom: 1px solid var(--rule, #9b9c7e); }
+.mj-nb-company { font-size: 32px; margin: 26px 0 4px; letter-spacing: -.02em; }
+.mj-nb-company::after { content: ''; display: block; width: 30px; height: 3px; background: var(--rust, #ac4f2d); margin-top: 10px; }
+.mj-nb-n { font: italic 18px Georgia, serif; color: var(--rust, #ac4f2d); }
+.mj-nb-post { font-size: 20px; margin: 22px 0 6px; color: var(--forest, #193f30); }
+.mj-nb-card { display: grid; gap: 8px; padding: 18px 0 18px 4px; border-top: 1px dashed rgba(155, 156, 126, .6); max-width: 820px; }
+.mj-nb-source { margin: 0; font: 12px var(--ui, sans-serif); color: var(--muted, #877b67); }
+.mj-nb-meta { margin: 0; font: 12px var(--ui, sans-serif); color: var(--muted, #877b67); }
+.mj-nb-note { margin: 0; font: 16px/1.8 var(--ui, sans-serif); color: var(--body, #413d30); white-space: pre-wrap; }
+.mj-nb-note.mj-empty { color: var(--muted, #877b67); font-style: italic; }
+.mj-nb-card .underlined { font-size: 15px; }
+.mj-disabled { opacity: .4; pointer-events: none; }
+@media (max-width: 600px) {
+  .masthead .mj-nb-link { font-size: 14px; }
+  .mj-nb-company { font-size: 26px; }
+  .index-bar { flex-wrap: wrap; }
+}

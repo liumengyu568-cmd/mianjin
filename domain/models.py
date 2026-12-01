@@ -197,6 +197,25 @@ class Company(SQLModel, table=True):
     last_bake_date: Optional[str] = None  # 最近一次（补）烤入队的日期 YYYY-MM-DD
 
 
+class Note(SQLModel, table=True):
+    """烘焙笔记本里的一条笔记：一段划线的帖子原文 + 可选的想法。
+    定位：帖子 + 段落（block，如 questions:3）+ 段内起止位置；另存原文和前后文，前端改版后可重新找回。"""
+    __tablename__ = "notes"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    post_id: str = Field(index=True)
+    company_id: str = Field(default="", index=True)
+    block: str = ""                      # questions:3 / reflection:0 / followups:1
+    qid: Optional[str] = None            # 划在题目上时对应的题目 ID
+    start: int = 0
+    end: int = 0
+    quote: str = ""                      # 划中的原文（逐字）
+    prefix: str = ""                     # 前文（最多 20 字）
+    suffix: str = ""                     # 后文（最多 20 字）
+    note: str = ""                       # 我的想法，可为空
+    created_at: Optional[NaiveDatetime] = None
+    updated_at: Optional[NaiveDatetime] = None
+
+
 class CardDecision(SQLModel, table=True):
     """预筛对每张搜索卡片的决策；最终是否是面经由 posts.status 回流得到。"""
     __tablename__ = "card_decisions"
