@@ -1,0 +1,15 @@
+/* 面筋 · 删除面经：沿用前端配色变量 */
+.reader-toolbar .mj-remove { margin-right: 18px; padding: 8px 2px; font-size: 14px; color: var(--muted, #877b67); white-space: nowrap; }
+.reader-toolbar .mj-remove:hover, .reader-toolbar .mj-remove[data-armed] { color: var(--rust, #ac4f2d); }
+.mj-undo { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 210; display: flex; align-items: center; gap: 18px;
+  max-width: min(560px, 92vw); padding: 12px 20px; background: var(--forest, #193f30); color: var(--paper, #faf3e6);
+  box-shadow: 0 8px 30px #13251f25; font: 14px/1.6 var(--ui, sans-serif); }
+.mj-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mj-undo button { flex: none; color: #ecc687; border-bottom: 1px solid #ecc687; padding: 0 0 2px; font: inherit; }
+.mj-hidden-box { margin-top: 28px; font-family: var(--ui, sans-serif); font-size: 14px; color: var(--muted, #877b67); }
+.mj-hidden-box summary { cursor: pointer; padding: 6px 0; }
+.mj-hidden-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.mj-hidden-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 10px 0; border-top: 1px dashed rgba(155, 156, 126, .6); }
+.mj-hidden-title { color: var(--body, #413d30); font: 16px var(--editorial, serif); }
+.mj-hidden-list .underlined { font-size: 14px; }
+@media (max-width: 600px) { .reader-toolbar .mj-remove { margin-right: 6px; font-size: 12px; } }

@@ -403,6 +403,24 @@ class Store:
             s.merge(AppSetting(key=key, value=json.dumps(value, ensure_ascii=False)))
             s.commit()
 
+    # ── 读者从面经库删掉的帖子（只是不再展示，可恢复；帖子仍在库里，抓取时也不会重复抓） ──
+    HIDDEN_KEY = "hidden_posts"
+
+    def hidden_posts(self) -> dict[str, str]:
+        return self.get_setting(self.HIDDEN_KEY, {"ids": {}})["ids"]
+
+    def hide_post(self, post_id: str) -> None:
+        ids = self.hidden_posts()
+        ids.setdefault(post_id, datetime.now().strftime("%Y-%m-%d %H:%M"))
+        self.set_setting(self.HIDDEN_KEY, {"ids": ids})
+
+    def unhide_post(self, post_id: str) -> bool:
+        ids = self.hidden_posts()
+        if ids.pop(post_id, None) is None:
+            return False
+        self.set_setting(self.HIDDEN_KEY, {"ids": ids})
+        return True
+
     # ── review ───────────────────────────────────────────────
     def add_review(self, post_id: str, reason: str, payload: dict) -> None:
         with self.session() as s:

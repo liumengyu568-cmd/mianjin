@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from api import routes_admin, routes_follow, routes_notes, routes_post, routes_search, routes_v2
+from api import routes_admin, routes_follow, routes_library, routes_notes, routes_post, routes_search, routes_v2
 from api.content import build_content, load_assets, render_index
 from api.deps import get_deps
 from infra.settings import ROOT
@@ -27,6 +27,7 @@ app.include_router(routes_v2.router, prefix="/api")
 app.include_router(routes_admin.router, prefix="/api")
 app.include_router(routes_follow.router, prefix="/api")
 app.include_router(routes_notes.router, prefix="/api")
+app.include_router(routes_library.router, prefix="/api")
 
 
 @app.middleware("http")

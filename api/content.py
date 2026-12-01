@@ -96,7 +96,10 @@ def build_content(store, catalog: Optional[list[dict]] = None, follow=None) -> d
     catalog = list(load_catalog() if catalog is None else catalog) + user_company_entries(follow)
     known = {c["id"] for c in catalog}
     posts: dict[str, list[dict]] = {c["id"]: [] for c in catalog}
+    hidden = store.hidden_posts()
     for post in store.posts_in_status(PostStatus.INDEXED):
+        if post.post_id in hidden:
+            continue
         payload = post_payload(store, post)
         if payload is None:
             continue

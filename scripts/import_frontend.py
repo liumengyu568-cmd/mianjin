@@ -112,8 +112,10 @@ def main(src_path: str) -> None:
     html = html.replace("</body>", '<link rel="stylesheet" href="/bridge/follow.css">'
                         '<script src="/bridge/follow.js"></script>'
                         '<link rel="stylesheet" href="/bridge/notes.css">'
-                        '<script src="/bridge/notes.js"></script></body>', 1)
-    report.append("桥接：/bridge/follow.js（添加关注公司）、/bridge/notes.js（划线笔记与烘焙笔记本）")
+                        '<script src="/bridge/notes.js"></script>'
+                        '<link rel="stylesheet" href="/bridge/remove.css">'
+                        '<script src="/bridge/remove.js"></script></body>', 1)
+    report.append("桥接：/bridge/follow.js（添加关注公司）、/bridge/notes.js（划线笔记与烘焙笔记本）、/bridge/remove.js（删除面经）")
 
     (WEB / "index.template.html").write_text(html, encoding="utf-8")
     (WEB / "SOURCE.txt").write_text(f"导入自：{Path(src_path).name}\n大小：{Path(src_path).stat().st_size} 字节\n"
