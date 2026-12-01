@@ -68,8 +68,9 @@ def main(src_path: str) -> None:
         mm = re.match(r"data:([^;]+);base64,(.*)", uri, re.S)
         if mm:
             assets[key] = save_asset(mm.group(1), mm.group(2), re.sub(r"[^a-z0-9_-]", "-", key.lower()))
-    html = html[:m.start(2)] + json.dumps(assets, ensure_ascii=False) + html[m.end(2):]
-    report.append(f"素材 {len(assets)} 个 → web/assets/")
+    (WEB / "frontend-assets.json").write_text(json.dumps(assets, ensure_ascii=False, indent=1), encoding="utf-8")
+    html = html[:m.start(2)] + "__MIANJIN_ASSETS_JSON__" + html[m.end(2):]
+    report.append(f"素材 {len(assets)} 个 → web/assets/（素材表 web/frontend-assets.json，由后端注入，可加入关注公司的插图）")
 
     # 1b. 其余内嵌资源（CSS 字体等）
     n_other = 0
@@ -104,6 +105,13 @@ def main(src_path: str) -> None:
         sys.exit("找不到 </head>，无法追加样式")
     html = html.replace("</head>", extra + "</head>", 1)
     report.append("样式：题目原文保留换行")
+
+    # 5. 桥接脚本（我们维护，不随前端版本覆盖）：添加关注公司、烤制状态
+    if "</body>" not in html:
+        sys.exit("找不到 </body>，无法挂桥接脚本")
+    html = html.replace("</body>", '<link rel="stylesheet" href="/bridge/follow.css">'
+                        '<script src="/bridge/follow.js"></script></body>', 1)
+    report.append("桥接：/bridge/follow.js（添加关注公司）")
 
     (WEB / "index.template.html").write_text(html, encoding="utf-8")
     (WEB / "SOURCE.txt").write_text(f"导入自：{Path(src_path).name}\n大小：{Path(src_path).stat().st_size} 字节\n"

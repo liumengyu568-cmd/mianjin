@@ -23,6 +23,8 @@ from domain.models import PostStatus
 from infra.settings import ROOT
 
 CATALOG_FILE = ROOT / "web" / "frontend-demo-content.json"
+ASSETS_FILE = ROOT / "web" / "frontend-assets.json"
+ASSETS_PLACEHOLDER = "__MIANJIN_ASSETS_JSON__"
 LEADING_NO = re.compile(r"^\s*(?:(\d{1,2})\s*[、.．)）]|[Qq](\d{1,2})[\s.:：、]?)\s*")
 OTHER = {"id": "other", "name": "其他公司", "aliases": []}
 
@@ -73,8 +75,22 @@ def post_payload(store, post) -> Optional[dict]:
             "sourceUrl": post.url}
 
 
-def build_content(store, catalog: Optional[list[dict]] = None) -> dict:
-    catalog = load_catalog() if catalog is None else catalog
+def user_company_entries(follow) -> list[dict]:
+    """关注公司 → 前端公司条目。bake 字段供桥接脚本显示烤制状态；有插图才带 artCrops。"""
+    out = []
+    for st in (follow.statuses() if follow else []):
+        entry = {"id": st["id"], "name": st["name"], "aliases": st["aliases"], "custom": True,
+                 "bake": {k: st[k] for k in ("status", "done", "target", "ahead", "running", "queueState",
+                                             "queueResumeAt")}}
+        art = st.get("art") or {}
+        if art.get("image") and art.get("artCrops"):
+            entry.update(artCrops=art["artCrops"], artSize=art.get("artSize", [1536, 1024]), artImage=art["image"])
+        out.append(entry)
+    return out
+
+
+def build_content(store, catalog: Optional[list[dict]] = None, follow=None) -> dict:
+    catalog = list(load_catalog() if catalog is None else catalog) + user_company_entries(follow)
     known = {c["id"] for c in catalog}
     posts: dict[str, list[dict]] = {c["id"]: [] for c in catalog}
     for post in store.posts_in_status(PostStatus.INDEXED):
@@ -93,6 +109,22 @@ def build_content(store, catalog: Optional[list[dict]] = None) -> dict:
     return {"companies": companies, "posts": posts}
 
 
-def render_index(template: str, content: dict, placeholder: str = "__MIANJIN_CONTENT_JSON__") -> str:
-    data = json.dumps(content, ensure_ascii=False).replace("</", "<\\/")
-    return template.replace(placeholder, data)
+def load_assets(content: Optional[dict] = None, path: Path = ASSETS_FILE) -> dict:
+    """前端素材表 + 关注公司的插图（前端按 illustration-<公司ID> 取图）。"""
+    try:
+        assets = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        assets = {}
+    for c in (content or {}).get("companies", []):
+        if c.get("artImage"):
+            assets[f"illustration-{c['id']}"] = c["artImage"]
+    return assets
+
+
+def render_index(template: str, content: dict, placeholder: str = "__MIANJIN_CONTENT_JSON__",
+                 assets: Optional[dict] = None) -> str:
+    safe = lambda obj: json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
+    html = template.replace(placeholder, safe(content))
+    if assets is not None:
+        html = html.replace(ASSETS_PLACEHOLDER, safe(assets))
+    return html

@@ -9,7 +9,7 @@ from typing import Iterable, Optional
 from sqlalchemy import delete
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from domain.models import (AppSetting, CardDecision, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
+from domain.models import (AppSetting, CardDecision, Company, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
                            PostStatus, Profile, Question, ReviewItem)
 from domain.schemas import CanonicalDoc, LineRef, OcrLineData, RawPost
 from infra import settings
@@ -20,6 +20,18 @@ class Store:
         self.path = Path(path) if path else settings.db_path()
         self.engine = create_engine(f"sqlite:///{self.path}", connect_args={"check_same_thread": False})
         SQLModel.metadata.create_all(self.engine)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """旧库补列（create_all 不会给已存在的表加列）。"""
+        from sqlalchemy import text
+        adds = {"scrape_tasks": [("company_id", "VARCHAR"), ("priority", "INTEGER NOT NULL DEFAULT 0")]}
+        with self.engine.begin() as conn:
+            for table, cols in adds.items():
+                have = {r[1] for r in conn.execute(text(f"PRAGMA table_info({table})"))}
+                for name, typ in cols:
+                    if name not in have:
+                        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {typ}"))
 
     def session(self) -> Session:
         return Session(self.engine, expire_on_commit=False)
@@ -228,7 +240,7 @@ class Store:
             return {k.keyword: k for k in s.exec(select(KeywordRun))}
 
     # ── 抓取队列 ─────────────────────────────────────────────
-    def enqueue(self, keywords: list[str]) -> list[ScrapeTask]:
+    def enqueue(self, keywords: list[str], company_id: Optional[str] = None, priority: int = 0) -> list[ScrapeTask]:
         """已在排队/进行中的关键词不重复入队。"""
         with self.session() as s:
             active = {t.keyword for t in s.exec(select(ScrapeTask).where(
@@ -237,7 +249,7 @@ class Store:
             for k in keywords:
                 if k in active:
                     continue
-                t = ScrapeTask(keyword=k, created_at=datetime.now())
+                t = ScrapeTask(keyword=k, created_at=datetime.now(), company_id=company_id, priority=priority)
                 s.add(t)
                 out.append(t)
                 active.add(k)
@@ -253,9 +265,35 @@ class Store:
                 q = q.where(ScrapeTask.status.in_(statuses))
             return list(s.exec(q.order_by(ScrapeTask.id)))
 
-    def next_task(self) -> Optional[ScrapeTask]:
-        t = self.tasks(["queued"])
-        return t[0] if t else None
+    def next_task(self, exclude: Optional[set] = None) -> Optional[ScrapeTask]:
+        """优先级高的先执行，同优先级按入队顺序。"""
+        t = [x for x in self.tasks(["queued"]) if not exclude or x.id not in exclude]
+        return sorted(t, key=lambda x: (-(x.priority or 0), x.id))[0] if t else None
+
+    # ── 用户关注的公司 ───────────────────────────────────────
+    def save_company(self, c: Company) -> Company:
+        with self.session() as s:
+            s.merge(c)
+            s.commit()
+        return self.get_company(c.id)
+
+    def get_company(self, cid: str) -> Optional[Company]:
+        with self.session() as s:
+            return s.get(Company, cid)
+
+    def user_companies(self, include_removed: bool = False) -> list[Company]:
+        with self.session() as s:
+            q = select(Company)
+            if not include_removed:
+                q = q.where(Company.removed == False)  # noqa: E712
+            return list(s.exec(q.order_by(Company.created_at)))
+
+    def company_post_ids(self, cid: str, statuses: Optional[list[str]] = None) -> set[str]:
+        """事件归一到该公司的帖子；statuses 限定帖子状态（默认已入库）。"""
+        statuses = statuses or [PostStatus.INDEXED]
+        with self.session() as s:
+            ids = {e.post_id for e in s.exec(select(Event).where(Event.company_id == cid))}
+            return {p.post_id for p in s.exec(select(Post).where(Post.post_id.in_(ids), Post.status.in_(statuses)))} if ids else set()
 
     def update_task(self, task_id: int, **fields) -> Optional[ScrapeTask]:
         with self.session() as s:

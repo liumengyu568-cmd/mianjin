@@ -55,6 +55,7 @@ def test_import_frontend(tmp_path, monkeypatch):
     imp.main(str(src))
     out = (tmp_path / "web" / "index.template.html").read_text(encoding="utf-8")
     assert "__MIANJIN_CONTENT_JSON__" in out and "base64" not in out
-    assert "/fe-assets/toaster.png" in out and "serverImages(lightKey)" in out
+    assert "__MIANJIN_ASSETS_JSON__" in out and "serverImages(lightKey)" in out and "/bridge/follow.js" in out
+    assert json.loads((tmp_path / "web" / "frontend-assets.json").read_text())["toaster"] == "/fe-assets/toaster.png"
     assert (tmp_path / "web" / "assets" / "toaster.png").exists()
     assert json.loads((tmp_path / "web" / "frontend-demo-content.json").read_text())["companies"][0]["id"] == "kimi"

@@ -175,9 +175,26 @@ class ScrapeTask(SQLModel, table=True):
     new: int = 0
     rounds: int = 0                     # 被执行了几轮（因篇数上限中断会在下一轮继续）
     note: str = ""
+    company_id: Optional[str] = Field(default=None, index=True)   # 为「添加关注公司」烤制时填写
+    priority: int = 0                   # 越大越先执行；关注公司的烤制任务为 10
     created_at: Optional[NaiveDatetime] = None
     started_at: Optional[NaiveDatetime] = None
     finished_at: Optional[NaiveDatetime] = None
+
+
+class Company(SQLModel, table=True):
+    """用户添加的关注公司（内置公司仍来自 config/aliases.yaml 与前端配置）。"""
+    __tablename__ = "companies"
+    id: str = Field(primary_key=True)    # u-xxxxxx
+    name: str
+    aliases: str = "[]"                  # JSON 数组，均为原文写法
+    source: str = "user"
+    art: str = "{}"                      # JSON：{"image", "artCrops", "artSize"}；空 = 前端用小面包机兜底
+    target: int = 5                      # 目标篇数
+    removed: bool = False
+    note: str = ""                       # 识别说明（如 DeepSeek 的判断）
+    created_at: Optional[NaiveDatetime] = None
+    last_bake_date: Optional[str] = None  # 最近一次（补）烤入队的日期 YYYY-MM-DD
 
 
 class CardDecision(SQLModel, table=True):

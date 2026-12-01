@@ -38,3 +38,21 @@ def get_queue():
                 _queue = ScrapeQueue(d.store, d.policies, build_fn=lambda mode, log: run_build(mode, log),
                                      ocr_fn=ocr_image, llm=d.llm)
     return _queue
+
+
+_follow = None
+
+
+def get_follow():
+    """关注公司服务单例：挂到抓取队列上（进度判断、每日补烤）。"""
+    global _follow
+    if _follow is None:
+        d = get_deps()
+        q = get_queue()
+        with _qlock:
+            if _follow is None:
+                from agents.follow import FollowService
+                from api.content import load_catalog
+                _follow = FollowService(d.store, d.normalizer, d.llm, q, builtin=load_catalog())
+                q.follow = _follow
+    return _follow

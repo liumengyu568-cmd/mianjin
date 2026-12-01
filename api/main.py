@@ -15,8 +15,8 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from api import routes_admin, routes_post, routes_search, routes_v2
-from api.content import build_content, render_index
+from api import routes_admin, routes_follow, routes_post, routes_search, routes_v2
+from api.content import build_content, load_assets, render_index
 from api.deps import get_deps
 from infra.settings import ROOT
 
@@ -25,6 +25,7 @@ app.include_router(routes_search.router, prefix="/api")
 app.include_router(routes_post.router, prefix="/api")
 app.include_router(routes_v2.router, prefix="/api")
 app.include_router(routes_admin.router, prefix="/api")
+app.include_router(routes_follow.router, prefix="/api")
 
 
 @app.middleware("http")
@@ -43,26 +44,37 @@ app.mount("/fe-assets", StaticFiles(directory=WEB / "assets"), name="fe-assets")
 app.mount("/static", StaticFiles(directory=WEB_V3), name="static")          # /legacy 页引用的旧路径
 app.mount("/admin-static", StaticFiles(directory=ADMIN_WEB), name="admin-static")
 app.mount("/v3", StaticFiles(directory=WEB_V3, html=True), name="v3")
+app.mount("/bridge", StaticFiles(directory=ROOT / "web_bridge"), name="bridge")   # 我们自己的前端桥接脚本
 
 
 @app.on_event("startup")
 def _start_queue():
     if os.getenv("MIANJIN_NO_QUEUE") != "1":
-        from api.deps import get_queue
+        from api.deps import get_follow, get_queue
         get_queue().start()
+        get_follow()                      # 挂上关注公司服务：每日补烤、进度判断
 
 
 @app.get("/api/v2/content")
 def content():
     """新前端 content-data 的同一份数据，便于联调时直接查看。"""
-    return build_content(get_deps().store)
+    return build_content(get_deps().store, follow=_follow_or_none())
+
+
+def _follow_or_none():
+    try:
+        from api.deps import get_follow
+        return get_follow()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 @app.get("/", response_class=HTMLResponse)
 def index():
     """每次请求都读模板并注入最新数据：重新导入前端或新帖入库后，刷新即可看到。"""
     template = (WEB / "index.template.html").read_text(encoding="utf-8")
-    return HTMLResponse(render_index(template, build_content(get_deps().store)))
+    content = build_content(get_deps().store, follow=_follow_or_none())
+    return HTMLResponse(render_index(template, content, assets=load_assets(content)))
 
 
 @app.get("/admin")

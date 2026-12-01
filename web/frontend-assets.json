@@ -1,0 +1,17 @@
+{
+ "toaster": "/fe-assets/toaster.png",
+ "drawer": "/fe-assets/drawer.png",
+ "lever": "/fe-assets/lever.png",
+ "light": "/fe-assets/light.png",
+ "dial": "/fe-assets/dial.png",
+ "jam": "/fe-assets/jam.png",
+ "toast": "/fe-assets/toast.png",
+ "illustration-tencent": "/fe-assets/illustration-tencent.png",
+ "illustration-alibaba": "/fe-assets/illustration-alibaba.png",
+ "illustration-bytedance": "/fe-assets/illustration-bytedance.png",
+ "illustration-kimi": "/fe-assets/illustration-kimi.png",
+ "illustration-zhipu": "/fe-assets/illustration-zhipu.png",
+ "illustration-xiaohongshu": "/fe-assets/illustration-xiaohongshu.png",
+ "illustration-minimax": "/fe-assets/illustration-minimax.png",
+ "illustration-baidu": "/fe-assets/illustration-baidu.png"
+}

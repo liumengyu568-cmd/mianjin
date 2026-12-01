@@ -33,6 +33,7 @@ class ScrapeQueue:
                  ocr_fn: Optional[Callable] = None, session_fn=None, keyword_fn=None, llm=None,
                  sleep_fn: Callable[[float], None] = time.sleep):
         self.store = store
+        self.follow = None                  # FollowService：关注公司的进度判断与每日补烤（由 api.deps 挂上）
         self.llm = llm                      # 预筛用的 DeepSeek（None 时只用规则，且收紧点击上限）
         self.sleep_fn = sleep_fn
         self.policies = policies
@@ -155,6 +156,11 @@ class ScrapeQueue:
 
     def _loop(self) -> None:
         while not self._stop:
+            if self.follow:
+                try:
+                    self.follow.daily_top_up()
+                except Exception:  # noqa: BLE001
+                    log.exception("关注公司每日补烤检查失败")
             s = self.settings
             if s["paused"] or self.store.next_task() is None:
                 self.state = "idle"
@@ -204,11 +210,26 @@ class ScrapeQueue:
         with pipeline_lock:
             try:
                 with self.session_fn(bool(s["headless"]), self.log) as page:
+                    held: set = set()
+                    round_new: dict = {}
                     first = True
                     while budget > 0 and not self.settings["paused"]:
-                        task = self.store.next_task()
+                        task = self.store.next_task(exclude=held)
                         if task is None:
                             break
+                        limit = budget
+                        if task.company_id and self.follow:
+                            # 关注公司：凑够目标篇数就停；本轮已抓到的还没入库，按「目标 × 2 次点开」封顶
+                            done, target = self.follow.progress(task.company_id)
+                            if done >= target:
+                                self.store.update_task(task.id, status="done", note=f"已凑够 {done} 篇",
+                                                       finished_at=datetime.now())
+                                continue
+                            limit = min(budget, target * 2 - done - round_new.get(task.company_id, 0))
+                            if limit <= 0:
+                                held.add(task.id)
+                                self.store.update_task(task.id, note="等本轮抓到的帖子入库后再判断")
+                                continue
                         if not first:
                             lo, hi = sp.keyword_break
                             t = random.uniform(lo, hi)
@@ -219,7 +240,7 @@ class ScrapeQueue:
                         self.store.update_task(task.id, status="running", rounds=task.rounds + 1,
                                                started_at=task.started_at or datetime.now())
                         try:
-                            r = self.keyword_fn(page, self.store, task.keyword, budget, int(s["per_keyword"]),
+                            r = self.keyword_fn(page, self.store, task.keyword, limit, int(s["per_keyword"]),
                                                 tuple(sp.delay_seconds), self.log, prefilter=pf,
                                                 read_base=sp.read_base_seconds)
                         except BlockedError as e:
@@ -236,6 +257,8 @@ class ScrapeQueue:
                             self.log(f"✗「{task.keyword}」失败：{e}")
                             continue
                         budget -= r.new
+                        if task.company_id:
+                            round_new[task.company_id] = round_new.get(task.company_id, 0) + r.new
                         summary["new"] += r.new
                         summary["keywords"].append(task.keyword)
                         if r.complete:

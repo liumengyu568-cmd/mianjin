@@ -346,7 +346,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <noscript><p>请在浏览器中打开此文件并启用 JavaScript。首页、公司目录与原帖阅读均已包含在文件内。</p></noscript>
-<script id="content-data" type="application/json">__MIANJIN_CONTENT_JSON__</script><script id="asset-data" type="application/json">{"toaster": "/fe-assets/toaster.png", "drawer": "/fe-assets/drawer.png", "lever": "/fe-assets/lever.png", "light": "/fe-assets/light.png", "dial": "/fe-assets/dial.png", "jam": "/fe-assets/jam.png", "toast": "/fe-assets/toast.png", "illustration-tencent": "/fe-assets/illustration-tencent.png", "illustration-alibaba": "/fe-assets/illustration-alibaba.png", "illustration-bytedance": "/fe-assets/illustration-bytedance.png", "illustration-kimi": "/fe-assets/illustration-kimi.png", "illustration-zhipu": "/fe-assets/illustration-zhipu.png", "illustration-xiaohongshu": "/fe-assets/illustration-xiaohongshu.png", "illustration-minimax": "/fe-assets/illustration-minimax.png", "illustration-baidu": "/fe-assets/illustration-baidu.png"}</script><script>'use strict';
+<script id="content-data" type="application/json">__MIANJIN_CONTENT_JSON__</script><script id="asset-data" type="application/json">__MIANJIN_ASSETS_JSON__</script><script>'use strict';
 const Core = (() => {
   const normalize = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, '');
   const matchesCompany = (company, query) => [company.name, ...(company.aliases || [])].some(name => normalize(name) === normalize(query));
@@ -441,4 +441,4 @@ document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,sele
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(track){suppressScroll=true;track.scrollTo({left:activeIndex*track.clientWidth,behavior:'instant'});requestAnimationFrame(()=>suppressScroll=false);}},120);});
 window.addEventListener('hashchange',route);hydrate();route();
 })();
-</script></body></html>
+</script><link rel="stylesheet" href="/bridge/follow.css"><script src="/bridge/follow.js"></script></body></html>

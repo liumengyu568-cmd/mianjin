@@ -54,6 +54,15 @@ class Normalizer:
                 return _id
         return None
 
+    def add_company(self, cid: str, name: str, aliases: list[str]) -> None:
+        """登记一家用户添加的公司（之后切块抽出的公司名能归一到它）。"""
+        self.companies[cid] = {"name": name, "aliases": [a for a in aliases if a]}
+        self._c = self._index(self.companies)
+
+    def remove_company(self, cid: str) -> None:
+        if self.companies.pop(cid, None) is not None:
+            self._c = self._index(self.companies)
+
     def normalize_company(self, raw: Optional[str]) -> Optional[str]:
         cid = self._match(self._c, raw or "")
         if raw and cid is None:
