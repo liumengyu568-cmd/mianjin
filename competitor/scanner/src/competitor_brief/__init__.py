@@ -1,0 +1,1 @@
+"""Competitor Brief application package."""

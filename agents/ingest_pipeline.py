@@ -17,6 +17,7 @@ from domain.models import Image, PostStatus
 from domain.policies import Policies
 from domain.schemas import ChunkResult
 from infra import settings
+from infra.image_paths import resolve_image_path
 from infra.tracer import tracer
 from skills import (core_chunker, core_consolidator, core_indexer, core_prechunk, core_validator,
                     memory_canonical)
@@ -56,8 +57,10 @@ def _ocr(ctx: Ctx, post) -> None:
     from infra.ocr import is_content_image
     lines = []
     for im in ctx.store.get_images(post.post_id):
-        p = Path(im.path)
-        if not p.exists():
+        if not im.path:
+            continue
+        p = resolve_image_path(im.path)
+        if not p.is_file():
             continue
         ok, w, h = is_content_image(p, ctx.policies.ocr)
         im.width, im.height, im.skipped = w, h, not ok

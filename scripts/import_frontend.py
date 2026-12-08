@@ -98,6 +98,9 @@ def main(src_path: str) -> None:
         html = html.replace(old, new)
         report.append(f"补丁：{name}")
 
+    # 果酱页有独立桥接路由，主路由不把它重定向到首页。
+    html = html.replace("function route(){", "function route(){if(location.hash==='#jam'||location.hash.startsWith('#jam/')){track=null;document.getElementById('home').hidden=true;document.getElementById('magazine').hidden=true;document.body.classList.remove('reader-mode');return;}", 1)
+
     # 4. 追加样式：后端给的题目原文可能含换行（OCR 多行题），保留换行显示
     extra = ("<style id=\"mianjin-bridge\">.question-list p,.prose p,.editorial-section p"
              "{white-space:pre-line}</style>")
@@ -114,7 +117,11 @@ def main(src_path: str) -> None:
                         '<link rel="stylesheet" href="/bridge/notes.css">'
                         '<script src="/bridge/notes.js"></script>'
                         '<link rel="stylesheet" href="/bridge/remove.css">'
-                        '<script src="/bridge/remove.js"></script></body>', 1)
+                        '<script src="/bridge/remove.js"></script>'
+                        '<link rel="stylesheet" href="/bridge/ask.css">'
+                        '<script src="/bridge/ask.js"></script>'
+                        '<link rel="stylesheet" href="/bridge/jam.css">'
+                        '<script src="/bridge/jam.js"></script></body>', 1)
     report.append("桥接：/bridge/follow.js（添加关注公司）、/bridge/notes.js（划线笔记与烘焙笔记本）、/bridge/remove.js（删除面经）")
 
     (WEB / "index.template.html").write_text(html, encoding="utf-8")

@@ -9,10 +9,11 @@ from typing import Iterable, Optional
 from sqlalchemy import delete
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from domain.models import (AppSetting, CardDecision, Company, Note, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
+from domain.models import (AskRecord, AppSetting, CardDecision, Company, Note, ScrapeTask, CanonicalDocRow, ChunkCache, Cluster, Event, Image, KeywordRun, OcrLine, Post,
                            PostStatus, Profile, Question, ReviewItem)
 from domain.schemas import CanonicalDoc, LineRef, OcrLineData, RawPost
 from infra import settings
+from infra.image_paths import stored_image_path
 
 
 class Store:
@@ -35,6 +36,19 @@ class Store:
 
     def session(self) -> Session:
         return Session(self.engine, expire_on_commit=False)
+
+    def save_ask(self, record):
+        with self.session() as s:
+            s.merge(record)
+            s.commit()
+
+    def get_ask(self, aid):
+        with self.session() as s:
+            return s.get(AskRecord, aid)
+
+    def asks(self):
+        with self.session() as s:
+            return list(s.exec(select(AskRecord).order_by(AskRecord.created_at.desc())))
 
     # ── posts ────────────────────────────────────────────────
     def has_post(self, post_id: str) -> bool:
@@ -98,6 +112,7 @@ class Store:
     def save_images(self, post_id: str, images: Iterable[Image]) -> None:
         with self.session() as s:
             for im in images:
+                im.path = stored_image_path(im.path) if im.path else ""
                 s.merge(im)
             s.commit()
 

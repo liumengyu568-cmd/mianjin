@@ -32,6 +32,17 @@ def test_strip_no():
     assert strip_no("没有题号") == ("没有题号", None)
 
 
+def test_canonical_event_shows_under_followed_company_id(indexed):
+    store, _ = indexed
+    catalog = [{'id': 'u-old-kimi', 'name': 'Kimi', 'aliases': ['月之暗面']}]
+    content = build_content(store, catalog)
+    assert len(content['posts']['u-old-kimi']) == 2
+    assert 'other' not in content['posts']
+    pid = content['posts']['u-old-kimi'][0]['id']
+    store.hide_post(pid)
+    assert len(build_content(store, catalog)['posts']['u-old-kimi']) == 1
+
+
 def test_render_index_escapes_script():
     html = render_index('<script id="content-data">__MIANJIN_CONTENT_JSON__</script>',
                         {"posts": {"x": [{"title": "</script><b>"}]}})

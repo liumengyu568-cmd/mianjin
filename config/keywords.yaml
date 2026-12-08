@@ -1,6 +1,6 @@
 # 关键词 = 公司 × 岗位 × 面经；脚本会做笛卡尔积，再加上 extra
-companies: [Kimi, 字节, 阿里, 腾讯, MiniMax, 智谱, 小红书]
-roles: [AI产品, AI PM, AI战略]
+companies: [MiniMax, 百度, Kimi, 字节, 阿里, 腾讯, 智谱, 小红书]
+roles: [AI产品]
 suffix: 面经
 extra:
   - AI PM 实习 面经

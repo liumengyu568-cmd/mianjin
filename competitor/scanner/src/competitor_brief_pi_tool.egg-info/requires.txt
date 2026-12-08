@@ -1,0 +1,7 @@
+requests<3,>=2.32
+beautifulsoup4<5,>=4.12
+feedparser<7,>=6.0
+playwright<2,>=1.45
+python-dateutil<3,>=2.9
+mcp<2,>=1.12
+trafilatura<3,>=2.3

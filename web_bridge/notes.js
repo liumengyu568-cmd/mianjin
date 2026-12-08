@@ -124,7 +124,7 @@
     const s = readSelection();
     fabSel = s && !s.error ? s : null;
     if (!s) { fab.hidden = true; return; }
-    fab.textContent = s.error || '记一笔';
+    fab.textContent = s.error || '记想法 · 问问面筋';
     fab.classList.toggle('mj-fab-hint', !!s.error);
     fab.disabled = !!s.error;
     fab.hidden = false;
@@ -189,6 +189,9 @@
         toast('已放进烘焙笔记本。');
       } catch (err) { ok.disabled = false; ok.textContent = '放进烘焙笔记本'; toast('没放进去：' + err.message); }
     });
+    const ask = el('button', 'underlined', '问问面筋'); ask.type = 'button';
+    row.prepend(ask);
+    ask.addEventListener('click', () => { closePop(); window.MianjinAsk.open({ selection: { ...s, rect: undefined, note: '' } }); });
     place(pop, s.rect); ta.focus();
   }
   function openEdit(n, rect) {
@@ -208,6 +211,8 @@
       if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = '确定删除？再点一次'; return; }
       try { await removeNote(n); closePop(); toast('已删除。'); } catch (err) { toast('没删掉：' + err.message); }
     });
+    const ask = el('button', 'underlined', '问问面筋'); ask.type = 'button'; row.prepend(ask);
+    ask.addEventListener('click', () => { closePop(); window.MianjinAsk.open({ selection: { ...n, note: '' } }); });
     place(pop, rect); ta.focus();
   }
   async function saveNote(n, text) {
@@ -377,5 +382,6 @@
   window.addEventListener('hashchange', () => { closePop(); if (isNotebook()) renderNotebook(); });
   document.body.append(fab);
   if (isNotebook()) renderNotebook();
+  document.addEventListener('mj-ask-saved', loadNotes);
   loadNotes();
 })();

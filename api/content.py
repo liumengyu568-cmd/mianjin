@@ -21,6 +21,7 @@ from typing import Optional
 
 from domain.models import PostStatus
 from infra.settings import ROOT
+from infra.company_identity import canonical_company_id
 
 CATALOG_FILE = ROOT / "web" / "frontend-demo-content.json"
 ASSETS_FILE = ROOT / "web" / "frontend-assets.json"
@@ -86,7 +87,9 @@ def user_company_entries(follow) -> list[dict]:
                  "bake": {k: st[k] for k in ("status", "done", "target", "ahead", "running", "queueState",
                                              "queueResumeAt")}}
         art = st.get("art") or {}
-        if art.get("image") and art.get("artCrops"):
+        if len(art.get("images", [])) == 2:
+            entry.update(artImages=art["images"])
+        elif art.get("image") and art.get("artCrops"):
             entry.update(artCrops=art["artCrops"], artSize=art.get("artSize", [1536, 1024]), artImage=art["image"])
         out.append(entry)
     return out
@@ -95,6 +98,10 @@ def user_company_entries(follow) -> list[dict]:
 def build_content(store, catalog: Optional[list[dict]] = None, follow=None) -> dict:
     catalog = list(load_catalog() if catalog is None else catalog) + user_company_entries(follow)
     known = {c["id"] for c in catalog}
+    # Preserve existing page/bookmark IDs while matching canonical event IDs.
+    display_ids = {canonical_company_id(c['name'], c.get('aliases', [])): c['id']
+                   for c in catalog}
+    display_ids.pop(None, None)
     posts: dict[str, list[dict]] = {c["id"]: [] for c in catalog}
     hidden = store.hidden_posts()
     for post in store.posts_in_status(PostStatus.INDEXED):
@@ -104,7 +111,8 @@ def build_content(store, catalog: Optional[list[dict]] = None, follow=None) -> d
         if payload is None:
             continue
         cids = {e.company_id for e in store.get_events(post.post_id) if e.company_id}
-        targets = [c for c in cids if c in known] or ["other"]
+        targets = sorted({c if c in known else display_ids[c] for c in cids
+                          if c in known or c in display_ids}) or ["other"]
         for cid in targets:
             posts.setdefault(cid, []).append(payload)
     for lst in posts.values():

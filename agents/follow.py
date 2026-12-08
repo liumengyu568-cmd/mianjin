@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import random
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -15,6 +16,7 @@ from typing import Optional
 
 from domain.models import Company
 from infra import settings
+from infra.company_identity import canonical_company_id
 from skills.core_company_identify import bake_keywords, clean_name, identify
 
 log = logging.getLogger(__name__)
@@ -25,19 +27,41 @@ ART_POOL = settings.CONFIG_DIR / "art_pool.json"
 
 
 def load_art_pool(path: Path = ART_POOL) -> list[dict]:
-    """图标池：[{"image": "/fe-assets/pool/x.png", "artCrops": [[x,y,w,h],[x,y,w,h]], "artSize": [w,h]}]。"""
+    """图标池支持独立 PNG 配对（id/images），兼容旧版 image/artCrops。"""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return []
 
 
+def art_key(art: dict) -> str:
+    return art.get("id") or art.get("image") or ""
+
+
 def pick_art(pool: list[dict], used: list[str]) -> dict:
-    """优先没用过的；都用过就取用得最少的（同样少取池中靠前的）。池为空返回 {}，前端用小面包机兜底。"""
+    """在使用次数最少的组合中随机选一对；空池保留前端兜底。"""
     if not pool:
         return {}
     count = Counter(used)
-    return dict(min(pool, key=lambda a: (count[a["image"]], pool.index(a))))
+    least = min(count[art_key(a)] for a in pool)
+    return dict(random.choice([a for a in pool if count[art_key(a)] == least]))
+
+
+def backfill_art(store, pool: list[dict]) -> int:
+    """仅补齐无图标公司的 art，不改变关注、帖子或抓取任务；可重复运行。"""
+    companies = store.user_companies(include_removed=True)
+    used = [art_key(json.loads(c.art or "{}")) for c in companies]
+    updated = 0
+    for c in companies:
+        if json.loads(c.art or "{}"):
+            continue
+        art = pick_art(pool, used)
+        if art:
+            c.art = json.dumps(art, ensure_ascii=False)
+            store.save_company(c)
+            used.append(art_key(art))
+            updated += 1
+    return updated
 
 
 def company_id_for(name: str) -> str:
@@ -53,6 +77,7 @@ class FollowService:
         self.queue = queue
         self.builtin = builtin or []           # 前端目录里的内置公司 [{id, name, aliases}]
         self.art_pool = load_art_pool() if art_pool is None else art_pool
+        backfill_art(store, self.art_pool)
         self._checked_on: Optional[str] = None
         for c in store.user_companies():
             normalizer.add_company(c.id, c.name, json.loads(c.aliases))
@@ -103,7 +128,7 @@ class FollowService:
         cid = existing["id"] if existing else company_id_for(name)
         aliases = [a for a in dict.fromkeys(clean_name(a) for a in aliases) if a and a != name][:5]
         old = self.store.get_company(cid)
-        used = [json.loads(c.art).get("image") for c in self.store.user_companies() if c.id != cid]
+        used = [art_key(json.loads(c.art or "{}")) for c in self.store.user_companies(include_removed=True) if c.id != cid]
         art = json.loads(old.art) if old and old.art not in ("", "{}") else pick_art(self.art_pool, used)
         c = self.store.save_company(Company(
             id=cid, name=name, aliases=json.dumps(aliases, ensure_ascii=False), art=json.dumps(art, ensure_ascii=False),
@@ -136,7 +161,13 @@ class FollowService:
     # ── 进度与状态 ───────────────────────────────────────────
     def progress(self, cid: str) -> tuple[int, int]:
         c = self.store.get_company(cid)
-        return len(self.store.company_post_ids(cid)), (c.target if c else 5)
+        ids = self.store.company_post_ids(cid)
+        if c:
+            canonical = canonical_company_id(c.name, json.loads(c.aliases))
+            if canonical and canonical != cid:
+                ids |= self.store.company_post_ids(canonical)
+        ids -= set(self.store.hidden_posts())
+        return len(ids), (c.target if c else 5)
 
     def status(self, cid: str) -> dict:
         c = self.store.get_company(cid)

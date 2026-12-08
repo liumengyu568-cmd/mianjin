@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: competitor-brief-pi-tool
+Version: 0.1.0
+Summary: Standalone MCP scanner for competitor websites and X accounts
+Requires-Python: >=3.11
+Requires-Dist: requests<3,>=2.32
+Requires-Dist: beautifulsoup4<5,>=4.12
+Requires-Dist: feedparser<7,>=6.0
+Requires-Dist: playwright<2,>=1.45
+Requires-Dist: python-dateutil<3,>=2.9
+Requires-Dist: mcp<2,>=1.12
+Requires-Dist: trafilatura<3,>=2.3

@@ -248,3 +248,19 @@ class ReviewItem(SQLModel, table=True):
     reason: str = ""
     payload: str = ""
     created_at: Optional[NaiveDatetime] = None
+
+
+class AskRecord(SQLModel, table=True):
+    """一次问答的持久记录，与用户想法分开存储。"""
+    __tablename__ = "ask_records"
+    id: str = Field(primary_key=True)
+    query: str
+    note_id: Optional[int] = Field(default=None, index=True)
+    context: str = "{}"
+    scope: str = "all"
+    time_range: str = "all"
+    status: str = "pending"
+    step: str = "等待检索"
+    result: str = "{}"
+    error: str = ""
+    created_at: Optional[NaiveDatetime] = None

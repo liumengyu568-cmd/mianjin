@@ -1,12 +1,11 @@
 """GET /post/{post_id}：单个 PostView；GET /image/{post_id}/{idx}：原图（OCR 原文核对）。"""
 from __future__ import annotations
 
-from pathlib import Path
-
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from api.deps import get_deps
+from infra.image_paths import resolve_image_path
 from skills.rag_backtrack import build_post_view
 
 router = APIRouter()
@@ -24,8 +23,13 @@ def get_post(post_id: str):
 def get_image(post_id: str, idx: int):
     d = get_deps()
     for im in d.store.get_images(post_id):
-        if im.idx == idx and im.path and Path(im.path).exists():
-            return FileResponse(im.path)
+        if im.idx == idx and im.path:
+            try:
+                path = resolve_image_path(im.path)
+            except ValueError:
+                continue
+            if path.is_file():
+                return FileResponse(path)
     raise HTTPException(404, "image not found")
 
 

@@ -169,7 +169,7 @@
   } catch {}
   const active = () => follows.some(f => f.status === 'baking');
   async function poll() {
-    if (!active()) return;
+    if (document.hidden) return;
     try {
       const next = await api('/api/v2/follows');
       let grew = null;
@@ -178,7 +178,7 @@
       decorate();
       if (grew) {
         toast(`「${grew.name}」新烤好一篇，已上架 ${grew.done} / ${grew.target}。`);
-        if (/^#(library|company\/)/.test(location.hash)) setTimeout(() => location.reload(), 1500);   // 阅读原帖时不打断
+        // Shared content-sync refreshes the catalog without interrupting the reader.
       }
     } catch {}
   }

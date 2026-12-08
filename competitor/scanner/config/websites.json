@@ -1,0 +1,254 @@
+[
+  {
+    "id": "openai-news",
+    "name": "OpenAI News",
+    "type": "rss",
+    "url": "https://openai.com/news/",
+    "feed_url": "https://openai.com/news/rss.xml"
+  },
+  {
+    "id": "workspace-updates",
+    "name": "Workspace Updates Blog",
+    "type": "rss",
+    "url": "https://workspaceupdates.googleblog.com/",
+    "feed_url": "https://workspaceupdates.googleblog.com/feeds/posts/default"
+  },
+  {
+    "id": "google-blog",
+    "name": "Google Blog",
+    "type": "rss",
+    "url": "https://blog.google/",
+    "feed_url": "https://blog.google/rss/"
+  },
+  {
+    "id": "microsoft-recent-news",
+    "name": "Microsoft Recent News",
+    "type": "rss",
+    "url": "https://news.microsoft.com/recent-news/",
+    "feed_url": "https://news.microsoft.com/source/feed/"
+  },
+  {
+    "id": "notion-releases",
+    "name": "Notion Releases",
+    "type": "html_list",
+    "url": "https://www.notion.com/releases",
+    "link_path_regex": "^/releases/20\\d{2}-\\d{2}-\\d{2}$"
+  },
+  {
+    "id": "monday-whats-new",
+    "name": "Monday What’s New",
+    "type": "html_list",
+    "url": "https://monday.com/whats-new",
+    "item_selector": ".square-wrapper",
+    "date_selector": ".mobile-date-title",
+    "title_selector": ".name",
+    "link_selector": "a[href]",
+    "same_host_only": false,
+    "discover_links": false,
+    "use_generic_timed_items": false
+  },
+  {
+    "id": "cursor-changelog",
+    "name": "Grok Build Changelog",
+    "type": "html_list",
+    "url": "https://www.cursor.com/changelog",
+    "link_path_regex": "^/changelog/(?!page/)[^/]+$"
+  },
+  {
+    "id": "airtable-sandbox-article",
+    "name": "Airtable App Sandbox旧文",
+    "type": "fixed_page",
+    "url": "https://community.airtable.com/announcements-6/new-app-sandbox-generally-available-46608"
+  },
+  {
+    "id": "google-workspace-blog",
+    "name": "Google Workspace Blog",
+    "type": "rss",
+    "url": "https://blog.google/products/workspace/",
+    "feed_url": "https://blog.google/rss/",
+    "include_url_regex": "^https://blog\\.google/.*/workspace/"
+  },
+  {
+    "id": "monday-ir-news",
+    "name": "Monday IR News",
+    "type": "rss",
+    "url": "https://ir.monday.com/news-and-events/news-releases/default.aspx",
+    "feed_url": "https://ir.monday.com/rss/PressRelease.aspx?Language=20"
+  },
+  {
+    "id": "monday-community-announcements",
+    "name": "Monday Community Announcements",
+    "type": "browser_list",
+    "url": "https://community.monday.com/announcements-updates",
+    "path_contains": "/announcements-updates/post/",
+    "max_links": 15
+  },
+  {
+    "id": "atlassian-announcements",
+    "name": "Atlassian Announcements",
+    "type": "rss",
+    "url": "https://www.atlassian.com/blog/announcements",
+    "feed_url": "https://atlassianblog.wpengine.com/feed"
+  },
+  {
+    "id": "replit-blog",
+    "name": "Replit Blog",
+    "type": "rss",
+    "url": "https://replit.com/blog",
+    "feed_url": "https://replit.com/blog/feed.xml"
+  },
+  {
+    "id": "techcrunch",
+    "name": "TechCrunch",
+    "type": "rss",
+    "url": "https://techcrunch.com/",
+    "feed_url": "https://techcrunch.com/feed/"
+  },
+  {
+    "id": "the-verge",
+    "name": "The Verge",
+    "type": "rss",
+    "url": "https://www.theverge.com/",
+    "feed_url": "https://www.theverge.com/rss/index.xml"
+  },
+  {
+    "id": "crunchbase-ai-news",
+    "name": "Crunchbase AI News",
+    "type": "rss",
+    "url": "https://news.crunchbase.com/sections/ai/",
+    "feed_url": "https://news.crunchbase.com/sections/ai/feed/"
+  },
+  {
+    "id": "a16z-youtube",
+    "name": "a16z YouTube",
+    "type": "youtube",
+    "url": "https://www.youtube.com/@a16z/videos",
+    "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC9cn0TuPq4dnbTY-CBsm8XA"
+  },
+  {
+    "id": "air-street-press",
+    "name": "Air Street Press",
+    "type": "rss",
+    "url": "https://press.airstreet.com/s/analysis",
+    "feed_url": "https://press.airstreet.com/feed"
+  },
+  {
+    "id": "no-priors-youtube",
+    "name": "No Priors YouTube",
+    "type": "youtube",
+    "url": "https://www.youtube.com/@NoPriorsPodcast/videos",
+    "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCSI7h9hydQ40K5MJHnCrQvw"
+  },
+  {
+    "id": "microsoft-signal",
+    "name": "Microsoft Signal",
+    "type": "site_adapter",
+    "adapter": "microsoft_signal",
+    "url": "https://news.microsoft.com/signal/"
+  },
+  {
+    "id": "go-planet",
+    "name": "Go-Planet In the Know",
+    "type": "site_adapter",
+    "adapter": "go_planet",
+    "url": "https://go-planet.com/in-the-know/"
+  },
+  {
+    "id": "airtable-newsroom",
+    "name": "Airtable Newsroom",
+    "type": "site_adapter",
+    "adapter": "airtable_newsroom",
+    "url": "https://www.airtable.com/newsroom"
+  },
+  {
+    "id": "smartsheet-product-updates",
+    "name": "Smartsheet Product Updates",
+    "type": "site_adapter",
+    "adapter": "smartsheet_product_updates",
+    "url": "https://www.smartsheet.com/content-center/product-insights/product-updates"
+  },
+  {
+    "id": "glean-blog",
+    "name": "Glean Blog",
+    "type": "site_adapter",
+    "adapter": "glean_blog",
+    "url": "https://www.glean.com/blog"
+  },
+  {
+    "id": "glean-product-updates",
+    "name": "Glean Product Updates",
+    "type": "site_adapter",
+    "adapter": "glean_product_updates",
+    "url": "https://www.glean.com/product-drop"
+  },
+  {
+    "id": "cursor-blog",
+    "name": "Grok Build Blog",
+    "type": "site_adapter",
+    "adapter": "cursor_blog",
+    "url": "https://cursor.com/en-US/blog"
+  },
+  {
+    "id": "lovable-changelog",
+    "name": "Lovable Changelog",
+    "type": "site_adapter",
+    "adapter": "lovable_changelog",
+    "url": "https://docs.lovable.dev/changelog"
+  },
+  {
+    "id": "lovable-blog",
+    "name": "Lovable Blog",
+    "type": "site_adapter",
+    "adapter": "lovable_blog",
+    "url": "https://lovable.dev/blog"
+  },
+  {
+    "id": "anthropic-newsroom",
+    "name": "Anthropic Newsroom",
+    "type": "site_adapter",
+    "adapter": "anthropic_newsroom",
+    "url": "https://www.anthropic.com/news"
+  },
+  {
+    "id": "manus-blog",
+    "name": "Manus Blog",
+    "type": "site_adapter",
+    "adapter": "manus_blog",
+    "url": "https://manus.im/zh-cn/blog"
+  },
+  {
+    "id": "genspark-blog",
+    "name": "Genspark Blog",
+    "type": "site_adapter",
+    "adapter": "genspark_blog",
+    "url": "https://www.genspark.ai/blog"
+  },
+  {
+    "id": "a16z-ai",
+    "name": "a16z AI",
+    "type": "site_adapter",
+    "adapter": "a16z_ai",
+    "url": "https://a16z.com/category/ai/"
+  },
+  {
+    "id": "a16z-news-content",
+    "name": "a16z News & Content",
+    "type": "site_adapter",
+    "adapter": "a16z_news_content",
+    "url": "https://a16z.com/news-content/"
+  },
+  {
+    "id": "bvp-atlas",
+    "name": "BVP Atlas",
+    "type": "site_adapter",
+    "adapter": "bvp_atlas",
+    "url": "https://www.bvp.com/atlas"
+  },
+  {
+    "id": "sequoia-stories",
+    "name": "Sequoia Stories",
+    "type": "site_adapter",
+    "adapter": "sequoia_stories",
+    "url": "https://sequoiacap.com/stories/?_story-category=perspective"
+  }
+]

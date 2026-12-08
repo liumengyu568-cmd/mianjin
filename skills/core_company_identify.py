@@ -54,10 +54,10 @@ def identify(raw: str, llm, system_prompt: str) -> IdentifyOut:
 
 
 def bake_keywords(name: str, aliases: list[str]) -> list[str]:
-    """烤制时依次使用的搜索词：先精确（带岗位），再放宽；再试一个最常见的别名。"""
-    kws = [f"{name} AI产品 面经", f"{name} 产品 面经", f"{name} 面经"]
+    """仅搜索产品岗位：AI 产品、产品，以及一个常用别名的 AI 产品面经。"""
+    kws = [f"{name} AI产品 面经", f"{name} 产品 面经"]
     extra = next((a for a in aliases if a and a != name and not a.isascii()), None) or \
         next((a for a in aliases if a and a != name), None)
     if extra:
-        kws.append(f"{extra} 面经")
+        kws.append(f"{extra} AI产品 面经")
     return kws

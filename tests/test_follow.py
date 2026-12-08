@@ -45,6 +45,17 @@ def test_identify_without_llm_falls_back(store):
     assert r["status"] == "confirm" and r["candidates"][0]["name"] == "米可世界"
 
 
+def test_progress_counts_canonical_and_legacy_events_once(store):
+    f = svc(store)
+    result = f.follow('DeepSeek', ['深度求索'])
+    cid = result['company']['id']
+    add_post(store, 'canonical', 'deepseek')
+    add_post(store, 'legacy', cid)
+    assert f.progress(cid) == (2, 5)
+    store.hide_post('canonical')
+    assert f.progress(cid) == (1, 5)
+
+
 def test_follow_enqueues_and_status(store):
     f = svc(store)
     r = f.follow("米可世界", ["MiKO"])
@@ -54,16 +65,17 @@ def test_follow_enqueues_and_status(store):
     assert [t.keyword for t in tasks] == bake_keywords("米可世界", ["MiKO"])
     assert all(t.company_id == cid and t.priority == 10 for t in tasks)
     assert f.normalizer.normalize_company("MiKO") == cid           # 之后切块能归一到它
-    assert f.status(cid)["art"]["image"] == "/fe-assets/pool/a.png"
+    first_art = f.status(cid)["art"]["image"]
+    assert first_art in {a["image"] for a in POOL}
     # 关注第二家公司 → 分到没用过的插图
     f.follow("另一家公司", [])
-    assert f.status(company_id_for("另一家公司"))["art"]["image"] == "/fe-assets/pool/b.png"
+    assert f.status(company_id_for("另一家公司"))["art"]["image"] != first_art
     # 先上架：入库 1 篇就出现在内容里
     add_post(store, "p1", cid)
     c = build_content(store, BUILTIN, follow=f)
     entry = next(x for x in c["companies"] if x["id"] == cid)
     assert entry["bake"]["done"] == 1 and entry["bake"]["status"] == "baking" and entry["artCrops"]
-    assert load_assets(c)[f"illustration-{cid}"] == "/fe-assets/pool/a.png"
+    assert load_assets(c)[f"illustration-{cid}"] == first_art
     # 不在烤、7 天内 → waiting；凑够 → ready
     for t in store.tasks(["queued"]):
         store.update_task(t.id, status="done")
@@ -128,3 +140,34 @@ def test_pick_art():
     assert pick_art([], []) == {}
     assert pick_art(POOL, ["/fe-assets/pool/a.png"])["image"] == "/fe-assets/pool/b.png"
     assert pick_art(POOL, ["/fe-assets/pool/a.png", "/fe-assets/pool/b.png", "/fe-assets/pool/b.png"])["image"] == "/fe-assets/pool/a.png"
+
+
+def test_pair_pool_persistence_and_backfill(store, monkeypatch):
+    from agents.follow import backfill_art, load_art_pool
+    from domain.models import Company
+    from infra.settings import ROOT
+    pool = load_art_pool()
+    assert len(pool) == 8
+    assert len({url for a in pool for url in a['images']}) == 16
+    for a in pool:
+        assert len(a['images']) == 2
+        for url in a['images']:
+            assert (ROOT / 'web/assets' / url.removeprefix('/fe-assets/')).is_file()
+    # 可控随机源：证明同样少使用时确实经过随机选择。
+    monkeypatch.setattr('agents.follow.random.choice', lambda choices: choices[-1])
+    assert pick_art(pool, []) == pool[-1]
+    assert pick_art(pool, [pool[-1]['id']]) == pool[-2]
+    cid = company_id_for('DeepSeek')
+    store.save_company(Company(id=cid, name='DeepSeek', art='{}'))
+    assert backfill_art(store, pool) == 1
+    saved = store.get_company(cid).art
+    assert backfill_art(store, pool) == 0
+    assert not store.tasks()
+    f = FollowService(store, Normalizer(aliases()), None, art_pool=pool)
+    entry = next(c for c in build_content(store, [], f)['companies'] if c['id'] == cid)
+    assert entry['artImages'] == json.loads(saved)['images']
+    f.unfollow(cid)
+    f.follow('DeepSeek', [])
+    assert store.get_company(cid).art == saved
+    FollowService(store, Normalizer(aliases()), None, art_pool=pool)
+    assert store.get_company(cid).art == saved

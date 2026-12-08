@@ -93,6 +93,11 @@ def run(state: SearchState, emit: Emit, d: Deps) -> SearchState:
     emit("baking", step="理解问题")
     with state.trace.span("understand"):
         state.conditions = understand(state.query, d.llm, d.normalizer, d.understand_prompt, state.trace)
+    if state.context:
+        # 来源公司不参与条件抽取；仅补充主题，用于理解“这道题”等指代。
+        contextual = understand(state.query + "\n参考摘录：" + state.context.get("quote", ""),
+                                d.llm, d.normalizer, d.understand_prompt, state.trace)
+        state.conditions.topic = contextual.topic or state.context.get("quote")
     state.filters = build_filters(state.conditions, state.time_range, state.user_filters)
 
     while True:
@@ -125,7 +130,7 @@ def run(state: SearchState, emit: Emit, d: Deps) -> SearchState:
     c = state.conditions
 
     def gen(errors=None):
-        return rag_answer.answer(state.query, c.intent, c.user_profile, state.posts, profiles, d.llm,
+        return rag_answer.answer(state.query + ("\n阅读背景（只用于理解指代，不是检索证据）：" + json.dumps(state.context, ensure_ascii=False) if state.context else ""), c.intent, c.user_profile, state.posts, profiles, d.llm,
                                  d.answer_prompt, pol.judge.min_posts, pol.answer.max_posts_in_context,
                                  errors, state.trace)
     try:

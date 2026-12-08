@@ -28,7 +28,10 @@ _load_env()
 
 
 def data_dir() -> Path:
-    d = Path(os.getenv("MIANJIN_DATA_DIR", ROOT / "data"))
+    d = Path(os.getenv("MIANJIN_DATA_DIR") or ROOT / "data").expanduser()
+    if not d.is_absolute():
+        d = ROOT / d
+    d = d.resolve()
     d.mkdir(parents=True, exist_ok=True)
     return d
 

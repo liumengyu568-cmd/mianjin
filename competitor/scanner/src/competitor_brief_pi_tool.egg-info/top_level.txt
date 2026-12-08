@@ -1,0 +1,2 @@
+competitor_brief
+competitor_scan_tool

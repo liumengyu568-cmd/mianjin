@@ -14,6 +14,7 @@ Verdict = Literal["enough", "insufficient", "too_broad", "empty"]
 @dataclass
 class SearchState:
     query: str
+    context: dict = field(default_factory=dict)
     time_range: TimeRange = "all"
     conditions: Optional[Conditions] = None
     filters: dict = field(default_factory=dict)      # 当前实际用的过滤条件

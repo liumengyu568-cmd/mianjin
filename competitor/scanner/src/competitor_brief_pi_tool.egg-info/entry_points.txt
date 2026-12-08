@@ -1,0 +1,2 @@
+[console_scripts]
+competitor-scan-mcp = competitor_scan_tool.mcp_server:main

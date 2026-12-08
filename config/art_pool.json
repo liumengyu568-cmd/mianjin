@@ -1,1 +1,66 @@
-[]
+[
+  {
+    "id": "muffins",
+    "images": [
+      "/fe-assets/pool/muffins-0.png",
+      "/fe-assets/pool/muffins-1.png"
+    ],
+    "label": "复古蓝灰松饼烤盘 + 双蓝莓马芬插画"
+  },
+  {
+    "id": "cookies",
+    "images": [
+      "/fe-assets/pool/cookies-0.png",
+      "/fe-assets/pool/cookies-1.png"
+    ],
+    "label": "森林绿烤盘与四块曲奇 + 几何纸艺巧克力曲奇"
+  },
+  {
+    "id": "cake",
+    "images": [
+      "/fe-assets/pool/cake-0.png",
+      "/fe-assets/pool/cake-1.png"
+    ],
+    "label": "陶土环形蛋糕模 + 柠檬糖霜环形蛋糕"
+  },
+  {
+    "id": "mixer",
+    "images": [
+      "/fe-assets/pool/mixer-0.png",
+      "/fe-assets/pool/mixer-1.png"
+    ],
+    "label": "复古陶土搅拌机 + 复古纸艺奶油搅拌碗"
+  },
+  {
+    "id": "baguette",
+    "images": [
+      "/fe-assets/pool/baguette-0.png",
+      "/fe-assets/pool/baguette-1.png"
+    ],
+    "label": "牛皮纸袋中的金黄法棍 + 法棍与面包刀"
+  },
+  {
+    "id": "breadbox",
+    "images": [
+      "/fe-assets/pool/breadbox-0.png",
+      "/fe-assets/pool/breadbox-1.png"
+    ],
+    "label": "开盖复古面包箱 + 黑麦面包与亚麻巾"
+  },
+  {
+    "id": "pie",
+    "images": [
+      "/fe-assets/pool/pie-0.png",
+      "/fe-assets/pool/pie-1.png"
+    ],
+    "label": "擀面杖与圆面团 + 金色格纹苹果派"
+  },
+  {
+    "id": "flour",
+    "images": [
+      "/fe-assets/pool/flour-0.png",
+      "/fe-assets/pool/flour-1.png"
+    ],
+    "label": "黄油色复古烘焙秤 + 面粉罐与木勺"
+  }
+]

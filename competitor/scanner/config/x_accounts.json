@@ -1,0 +1,21 @@
+[
+  {"order": 12, "category": "Collaboration", "company": "Microsoft 365", "handle": "MSFTnews", "importance": "重点关注"},
+  {"order": 17, "category": "Collaboration", "company": "Notion", "handle": "NotionHQ", "importance": "重点关注"},
+  {"order": 21, "category": "Base", "company": "Monday", "handle": "mondaydotcom", "importance": "重点关注"},
+  {"order": 22, "category": "Base", "company": "Monday", "handle": "mondaysupport", "importance": "重点关注"},
+  {"order": 25, "category": "Base", "company": "Airtable", "handle": "airtable", "importance": "次要关注"},
+  {"order": 27, "category": "Base", "company": "Smartsheet", "handle": "Smartsheet", "importance": "次要关注"},
+  {"order": 29, "category": "aPaaS", "company": "Microsoft Power Platform", "handle": "MSPowerPlat", "importance": "重点关注"},
+  {"order": 32, "category": "企业知识问答", "company": "Glean", "handle": "glean", "importance": "重点关注"},
+  {"order": 34, "category": "企业知识问答", "company": "Atlassian Rovo", "handle": "Atlassian", "importance": "重点关注", "note": "后续撰写时需筛选 Rovo 相关内容"},
+  {"order": 37, "category": "AI coding", "company": "Grok Build", "handle": "build", "importance": "重点关注"},
+  {"order": 40, "category": "AI coding", "company": "Lovable", "handle": "Lovable", "importance": "重点关注"},
+  {"order": 42, "category": "AI coding", "company": "Replit Agent", "handle": "Replit", "importance": "重点关注"},
+  {"order": 44, "category": "大模型公司", "company": "OpenAI（GPT）", "handle": "OpenAI", "importance": "重点关注"},
+  {"order": 46, "category": "大模型公司", "company": "Anthropic（Claude）", "handle": "AnthropicAI", "importance": "重点关注"},
+  {"order": 47, "category": "大模型公司", "company": "Anthropic（Claude）", "handle": "claudeai", "importance": "重点关注"},
+  {"order": 49, "category": "大模型公司", "company": "Google（Gemini）", "handle": "GeminiApp", "importance": "重点关注"},
+  {"order": 51, "category": "通用 Agent", "company": "Manus", "handle": "ManusAI", "importance": "重点关注"},
+  {"order": 53, "category": "通用 Agent", "company": "Genspark", "handle": "genspark_ai", "importance": "重点关注"},
+  {"order": 55, "category": "个人 AI 问答", "company": "Perplexity", "handle": "perplexity_ai", "importance": "重点关注"}
+]

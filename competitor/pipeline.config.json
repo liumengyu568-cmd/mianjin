@@ -1,0 +1,23 @@
+{
+  "windowHours": 24,
+  "coverage": {
+    "warnBelow": 0.95,
+    "blockBelow": 0.85
+  },
+  "maxSelectedEvents": 8,
+  "models": {
+    "triage": {
+      "thinking": "low"
+    },
+    "judge": {
+      "thinking": "high"
+    },
+    "write": {
+      "thinking": "high"
+    }
+  },
+  "scanner": {
+    "python": "scanner/.venv/bin/python",
+    "headless": false
+  }
+}

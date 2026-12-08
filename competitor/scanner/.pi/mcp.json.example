@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "competitor_tracker": {
+      "command": "bash",
+      "args": [
+        ".pi/run-mcp.sh"
+      ],
+      "timeout": 1800,
+      "exposure": "direct",
+      "description": "扫描37个竞对网站和20个X账号，并生成含网址和页面正文的JSON"
+    }
+  }
+}
