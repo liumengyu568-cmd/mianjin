@@ -23,20 +23,6 @@
 
 </details>
 
-## 换设备后运行
-
-在当前设备的 `mianjin` 目录执行：
-
-```bash
-bash scripts/setup_local.sh
-bash scripts/start_local.sh
-```
-
-打开 http://127.0.0.1:8000 。安装脚本需要联网下载 Python 3.11、Python/Node 依赖与 Chromium；失效的虚拟环境会改名备份，保留 `.env`、数据库、图片和竞对历史。请勿把旧虚拟环境中的 Python 链接直接改成系统 Python 3.14，旧二进制依赖不兼容。
-
-两个脚本都按自身位置查找项目，也可以从其他目录通过脚本完整路径启动。`MIANJIN_DATA_DIR` 的相对值以面筋根目录为基准，`COMPETITOR_WORKSPACE` 的相对值以 `competitor/` 为基准；两者支持 `~` 和明确指定的绝对目录。若配置了项目外目录，迁移时仍需单独复制并更新配置。
-
-主项目的小红书登录状态默认位于当前用户的 `~/.xhs_browser_profile/`，本机模型缓存也不会随项目自动迁移；首次抓取可能需要重新登录，首次本地检索可能需要重新下载模型。
 
 ## 快速开始
 
@@ -83,7 +69,7 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 - **搜索词运营**（`skills/scrape_keywords.py`）：统计每个词的有效入库率并标出低产出词；「AI 出词」按覆盖缺口让 DeepSeek 提新搜索词。
 - 控制台「预筛效果」卡片显示精确率、漏检率和每个词的产出。
 
-## 测试控制台（推荐）
+## 测试控制台
 
 `scripts/run_server.py` 启动后打开 http://127.0.0.1:8000/admin：
 
@@ -109,39 +95,8 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 .venv/bin/python eval/report.py                    # → eval/reports/metrics.md
 ```
 
-## 架构（B 分层）
 
-```
-api → agents → skills → domain / infra        （只能自上而下调用；skills 之间不互相 import）
-```
-
-| 模块 | 编排 | 能力（skills/） | 基础设施（infra/） |
-| --- | --- | --- | --- |
-| ① 抓取 | ingest_pipeline.scrape | scrape_search、scrape_fetch | browser、ocr |
-| ② Memory | ingest_pipeline | memory_canonical | db |
-| ③ Memory Core | ingest_pipeline | core_prechunk、core_chunker、core_validator、core_normalizer、core_consolidator、core_indexer | db、vector、llm、embedder |
-| ④ Agentic RAG | rag_search_agent | rag_understand、rag_retrieve、rag_backtrack、rag_judge、rag_relax、rag_answer、rag_cite_check、rag_refine | vector、bm25、reranker、llm、tracer |
-
-## 硬约束如何落地
-
-- **抓取 / OCR 不用模型 API**：Playwright + 本地 PaddleOCR（回退 EasyOCR）。
-- **LLM 只用于离线切块和线上理解/总结**：切块只返回行号和字段，原文由程序按行号截取（`core_validator.materialize`）；切块结果按 pipeline 版本缓存在 `chunk_cache` 表。
-- **原文页逐字保留**：规范原文只做去首尾空白、合并连续空格；原文页只用检索回溯结果，不经过生成；`eval_answer.fidelity_check` 全库逐字自检。
-- **总结防编造**：模型只看到带 qid 的原文；`rag_cite_check` 校验 qid 存在、quote 与正文「」引号都是原文子串，不通过重试 1 次后删除。
-
-## 复用的开源能力
-
-参考仓库 [xhs_research_and_classify](https://github.com/jolekjoker-dot/xhs_research_and_classify)：Playwright 持久化登录、风控检测、多候选选择器、
-PaddleOCR/EasyOCR 双后端与头像过滤阈值、ModelScope 下载 gte-small-chinese 与 bge-reranker-v2-m3、RRF(k=60)、Trace/Span 追踪。
-其余：SQLModel、ChromaDB、rank_bm25 + jieba、simhash、FastAPI + sse-starlette。
-
-## 已知待办
-
-- `tests/fixtures/kimi_a.txt`、`kimi_b.txt` 是按 PRD 附录**重建的样例**，拿到真实帖子原文后替换，并更新对应 `*.chunk.json` 与 `eval/gold/chunk/`。
-- 小红书页面结构以 2026-11 为准；改版时只需改 `skills/scrape_*.py` 顶部的选择器常量。
-- 「来点果酱」只有入口与占位页，等竞对追踪机器人接口确认后接入。
-
-## 问问面筋：两个 RAG 入口
+## 问问面筋：RAG 入口
 
 首页搜索框提交问题，或在阅读页划选原文 →「问问面筋」，都会打开问答侧栏并调用原有 `rag_search_agent.run`。首页使用时效选择；划线提问默认不限时间、全库检索，也可选当前公司。摘录用于理解指代，来源公司不会自动变成硬过滤条件。
 
@@ -154,20 +109,12 @@ PaddleOCR/EasyOCR 双后端与头像过滤阈值、ModelScope 下载 gte-small-c
 - `GET /api/v2/asks`：笔记本问答历史；重新打开复用已保存结果，不重新调用模型。
 - `POST /api/v2/asks/{id}/retry`：失败、空结果或服务重启中断后重新查找；沿用原记录。
 
-SQLite 自动新增 `ask_records` 表，不改已有笔记字段。当前沿用单用户、本地单进程服务模式；后台任务不跨服务重启自动续跑，重开记录后可手动重试。无 LLM 配置时保留现有原文规则汇总。模型只引用检索结果中的有效 qid，原文与 AI 分析分别标记。
 
-更新后需重启 Python 服务并刷新网页。接口回归：`.venv/bin/python -m pytest tests/test_ask.py tests/test_notes.py -q`。
 
 ## 来点果酱 · Agent竞对动态追踪
 
-首页和页脚的“来点果酱”已接入 `#jam`。可整理每日动态、在清单中确认候选、编辑初稿并定稿、按日期阅读历史。原竞对项目已迁入 `competitor/`，全部运行数据和依赖留在本项目内。
+可整理每日动态、在清单中确认候选、编辑初稿并定稿、按日期阅读历史。原竞对项目已迁入 `competitor/`，全部运行数据和依赖留在本项目内。
 
 网页写作沿用本项目的模型配置；后台不会跳过人工确认或把未定稿的 `final.md` 当成正式日报。当前由用户手动触发整理，不自动发送或定时扫描。安装、恢复及验证方式见 [竞对模块说明](competitor/README.md)。
 
-### 图片路径与云盘迁移
 
-图片文件保存在 `data/images/`，数据库 `images.path` 使用相对于项目根目录的路径，例如 `data/images/<帖子ID>/00.jpg`。新增图片在入库时自动规范化；图片接口与 OCR 始终按当前项目位置解析，不依赖启动命令所在目录。旧绝对路径仍可读取；显式配置项目外 `MIANJIN_DATA_DIR` 的环境需要另外迁移该目录。
-
-旧库可在迁移前运行 `.venv/bin/python scripts/migrate_image_paths.py`：检查全部图片是否存在，将 SQLite 一致性备份写到 `data/backups/`，再用单个事务转换路径。遇到项目外或缺失的图片会停止，不会部分修改；重复运行不会重复转换。
-
-上传云盘前停止服务及抓取任务，完整复制项目（包含 `data/` 和需要保留的配置）。下载到新目录后，图片不需要改路径；Python/Node 环境仍需按新机器重建。本次路径调整不涉及登录状态和模型缓存的迁移。
