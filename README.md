@@ -1,7 +1,6 @@
 # 面筋 · 快来烤出属于你的面筋！
 
-从小红书面经里检索真实面试问题：一页是**逐字保留原文**的帖子原文页，一页是每条结论都带出处的面经总结。
-设计文档见 `docs/面筋_PRD_V1.0.md`、`docs/面筋_技术方案_V1.0.md`。
+小红书上沉淀着大量一手面试经验。为了解决小红书信息流庞杂，用户难以集中注意力搜集面试经验的痛点，我做了“面筋”这个提效工具，以吐司面包机为品牌视觉元素，用户可以按企业和业务线搜集和整理小红书面经。项目本身内置了9个公司的现成面经库，嵌入了“问问面筋”功能，运用RAG方法检索已经归档的面经，帮助用户深度思考同一类技术问题、业务背景问题一般会如何被追问，从而”烤出属于自己的面筋“。工具中还内置“来点果酱”功能，这是一个竞对机器人，会给用户提供每日的一手办公Agent产品资讯
 
 ![面筋首页，可输入问题搜索或直接按回车浏览面经库](docs/screenshots/01-home.jpg)
 
@@ -33,12 +32,6 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 .venv/bin/python -m pytest    # 全部单测（不调用任何 API）
 ```
 
-不抓取、不填 key 也能先看效果（用两篇 Kimi 样例 + 录制好的切块结果）：
-
-```bash
-.venv/bin/python scripts/seed_demo.py
-.venv/bin/python scripts/run_server.py     # → http://127.0.0.1:8000
-```
 
 ## 页面
 
@@ -57,19 +50,9 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 .venv/bin/python scripts/import_frontend.py "/path/to/mianjin-complete.html"
 ```
 
-## 抓取防风控与 DeepSeek 预筛
 
-- **像人一样操作**：在搜索结果页用滚轮浏览、鼠标沿曲线移动后点开卡片，在弹窗里按正文长度和图片数停留阅读、翻图，再按 Esc 关闭；
-  不再直接跳转帖子链接，不写死 User-Agent，图片用浏览器会话逐张下载。
-- **节奏**：每轮最多 15 篇，换词休息 1–3 分钟，轮间隔 75 分钟上下浮动，每天最多 80 篇，只在 9:00–23:00 运行，触发验证码后冷却 6 小时
-  （`config/policies.yaml` 的 `scrape` 段）。
-- **点开前预筛**（`skills/scrape_prefilter.py`）：规则先排除已在库、视频、招聘/求助等标题、搬运；剩下的卡片一页一次交给 DeepSeek（温度 0）
-  判断「面经 / 疑似 / 非面经」，按置信度和与搜索词的相关度排点击顺序；「疑似」只在还有预算时点；连续 8 张不值得点就提前换词；
-  每周抽查 4 张被跳过的卡片估计漏检率。提示词示例直接取库里已入库 / 已归档的真实标题（`prompts/prefilter_v1.md`）。
-- **搜索词运营**（`skills/scrape_keywords.py`）：统计每个词的有效入库率并标出低产出词；「AI 出词」按覆盖缺口让 DeepSeek 提新搜索词。
-- 控制台「预筛效果」卡片显示精确率、漏检率和每个词的产出。
 
-## 测试控制台
+## 测试控制台（帮助用户管理已抓取的内容）
 
 `scripts/run_server.py` 启动后打开 http://127.0.0.1:8000/admin：
 
@@ -79,21 +62,6 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 - **② 查看抓取结果**：按状态筛选，点开看原样正文、图片、OCR 行、规范原文（带出处）。
 - **③ 抓取归库**：手动对已抓取的帖子跑入库流水线（LLM / 纯规则切块，可指定从某阶段重跑）。
 
-## 真实数据流程（命令行）
-
-```bash
-# ① 抓取 + 本地 OCR（首次加 --no-headless 扫码登录，登录态存在 ~/.xhs_browser_profile/）
-.venv/bin/python scripts/run_scrape.py --limit 20 --no-headless
-# ②③ 规范原文 → 规则预切 → LLM 切块 → 校验 → 归一/聚类/画像 → 索引
-.venv/bin/python scripts/run_build.py              # 加 --rule 走纯规则切块（无需 key）
-# prompt 升级后回退重跑
-.venv/bin/python scripts/run_build.py --rebuild-from chunked
-# ④ 启动搜索
-.venv/bin/python scripts/run_server.py
-# 评测：先用 label_tool 生成 30 篇金标模板并人工修正，再出指标表
-.venv/bin/python scripts/label_tool.py --sample 30
-.venv/bin/python eval/report.py                    # → eval/reports/metrics.md
-```
 
 
 ## 问问面筋：RAG 入口
@@ -113,8 +81,8 @@ cp .env.example .env          # 填 LLM_API_KEY（DeepSeek 或任意 OpenAI 兼�
 
 ## 来点果酱 · Agent竞对动态追踪
 
-可整理每日动态、在清单中确认候选、编辑初稿并定稿、按日期阅读历史。原竞对项目已迁入 `competitor/`，全部运行数据和依赖留在本项目内。
+可整理每日Agent产品动态、在清单中确认候选、编辑初稿并定稿、按日期阅读历史。原竞对项目已迁入 `competitor/`，全部运行数据和依赖留在本项目内。
 
-网页写作沿用本项目的模型配置；后台不会跳过人工确认或把未定稿的 `final.md` 当成正式日报。当前由用户手动触发整理，不自动发送或定时扫描。安装、恢复及验证方式见 [竞对模块说明](competitor/README.md)。
+
 
 
