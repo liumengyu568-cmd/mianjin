@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix='mianjin-jam-ui-') as temp:
     # This test never starts scanning or writing.
     service.launch=lambda *args: {'status':'running'}
     app=FastAPI();app.include_router(routes_jam.router,prefix='/api')
-    html=render_index((ROOT/'web/index.template.html').read_text(),{'companies':load_catalog(),'posts':{}},assets=load_assets())
+    html=(ROOT/'admin_web/jam.html').read_text()
     with TestClient(app) as client, sync_playwright() as p:
         browser=p.chromium.launch(channel='chrome',headless=True)
         page=browser.new_page(viewport={'width':1440,'height':1000})
@@ -33,13 +33,12 @@ with tempfile.TemporaryDirectory(prefix='mianjin-jam-ui-') as temp:
                 result=client.request(req.method,path,content=req.post_data,headers={'Content-Type':'application/json'})
                 route.fulfill(status=result.status_code,body=result.content,content_type='application/json');return
             if path=='/':route.fulfill(body=html,content_type='text/html');return
-            local=(ROOT/'web/assets'/path.removeprefix('/fe-assets/')) if path.startswith('/fe-assets/') else (ROOT/'web_bridge'/path.removeprefix('/bridge/'))
-            if (path.startswith('/fe-assets/') or path.startswith('/bridge/')) and local.is_file():
+            local=(ROOT/'web/assets'/path.removeprefix('/fe-assets/')) if path.startswith('/fe-assets/') else (ROOT/'admin_web'/path.removeprefix('/admin-static/')) if path.startswith('/admin-static/') else (ROOT/'web_bridge'/path.removeprefix('/bridge/'))
+            if (path.startswith('/fe-assets/') or path.startswith('/bridge/') or path.startswith('/admin-static/')) and local.is_file():
                 route.fulfill(body=local.read_bytes(),content_type=mimetypes.guess_type(local.name)[0] or 'application/octet-stream');return
             route.fulfill(status=404,body='{}',content_type='application/json')
         page.route('**/*',serve)
-        page.goto('http://mianjin.test/#home')
-        page.locator('.home-jam').click()
+        page.goto('http://mianjin.test/#jam')
         page.locator('#jam-view h1').filter(has_text='Agent竞对动态追踪').wait_for()
         assert page.locator('#home').is_hidden()
         page.screenshot(path='/tmp/mianjin-jam-home.png',full_page=True)

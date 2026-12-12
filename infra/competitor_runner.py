@@ -196,6 +196,21 @@ class JamService:
         news['heading'] = 'Agent竞对动态追踪'
         return news
 
+    def archive(self):
+        """Public reading data only: no pending runs or production diagnostics."""
+        items = []
+        for path in (self.root / 'runs').glob('*/manifest.json'):
+            manifest = read_json(path)
+            if self.status(manifest) != 'published':
+                continue
+            news = read_json(path.parent / 'news.json', {})
+            for item in news.get('items', []):
+                items.append({**item, 'run_id': path.parent.name,
+                              'date': item.get('date') or manifest['date'],
+                              'company': (item.get('company') or '其他').strip() or '其他'})
+        items.sort(key=lambda item: (item['date'], item['run_id']), reverse=True)
+        return {'items': items}
+
     def start(self, command, rid=None, force=False):
         with self.lock():
             self.idle()

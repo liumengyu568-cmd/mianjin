@@ -1,110 +1,99 @@
-/* 来点果酱：可恢复的人工筛选与定稿。模型文字仅通过 textContent 展示。 */
+/* Public competitor archive. Production workflows live at /admin/jam. */
 (() => {
   'use strict';
-  const $ = (tag, text, cls) => { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; if(cls)n.className=cls; return n; };
-  const view=$('section',undefined,'jam'); view.id='jam-view'; view.hidden=true; document.getElementById('app').append(view);
-  let epoch=0, timer, draftDirty=false, pendingSelection=Promise.resolve();
-  const api=async(path,body,method='POST')=>{const r=await fetch('/api/jam'+path,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const d=await r.json(); if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'请求失败，请检查输入'); return d;};
-  const link=(text,href)=>{const a=$('a',text);a.href=href;return a;};
-  const button=(text,fn,primary=false)=>{const b=$('button',text,primary?'jam-primary':'jam-text-button');b.type='button';b.onclick=fn;return b;};
-  function source(s){try{const u=new URL(s.url);if(!['https:','http:'].includes(u.protocol))return $('span','来源不可用');}catch{return $('span','来源不可用');}const a=link((s.label||s.title||'来源')+' ↗',s.url);a.target='_blank';a.rel='noopener noreferrer';return a;}
-  function showError(e){const n=view.querySelector('.jam-notice');if(n){n.className='jam-notice jam-error';n.textContent=e.message||String(e);}}
-  function note(text){const n=view.querySelector('.jam-notice');if(n){n.className='jam-notice';n.textContent=text;}}
-  async function action(b,fn){b.disabled=true;try{await fn();}catch(e){showError(e);}finally{if(b.isConnected)b.disabled=false;}}
-  function frame(title,date,back='#jam',backText='返回日报'){
-    view.replaceChildren();const mast=$('header',undefined,'jam-mast');mast.append(link('面筋','#home'),$('span','来点果酱'));view.append(mast);
-    const nav=$('nav',undefined,'jam-nav');nav.append(link('← '+backText,back));view.append(nav);
-    const hero=$('header',undefined,'jam-hero');const words=$('div');words.append($('p',date),$('h1',title));const jar=$('img');jar.src='/fe-assets/jam.png';jar.alt='';hero.append(words,jar);view.append(hero);
-    const notice=$('div','', 'jam-notice');notice.setAttribute('role','status');view.append(notice);return nav;
-  }
-  const statusName={review:'待确认',draft:'待定稿',processing:'整理未完成',failed:'需要处理',published:'已定稿'};
-  function poll(fn){clearTimeout(timer);timer=setTimeout(fn,2500);}
-  async function waitJob(token,runId){
-    if(token!==epoch)return;
-    try{const d=await api('/runs');if(token!==epoch)return;
-      if(d.job.status==='running'){note('正在整理，请稍候。离开页面后仍会继续。');poll(()=>waitJob(token,runId));return;}
-      if(d.job.status==='failed'){await render();showError(Error(d.job.error||'任务失败，请重试'));return;}
-      const r=d.runs.find(r=>r.id===runId)||d.runs[0];
-      const next=r?.status==='draft'?'#jam/draft/'+r.id:r?.status==='review'?'#jam/review/'+r.id:r?.status==='published'?'#jam/read/'+r.id:null;
-      if(next&&location.hash!==next)location.hash=next;else render();
-    }catch(e){if(token===epoch)showError(e);}
-  }
-  async function home(rid,token){
-    const d=await api('/runs');if(token!==epoch)return;
-    const published=d.runs.filter(r=>r.status==='published');const current=published.find(r=>r.id===rid)||published[0];
-    const nav=frame('Agent竞对动态追踪',current?.date||'每日竞对动态','#library','返回面经库');
-    if(published.length){const dates=$('select');dates.setAttribute('aria-label','选择日报日期');published.forEach(r=>{const o=$('option',r.date);o.value=r.id;o.selected=r.id===current.id;dates.append(o);});dates.onchange=()=>location.hash='#jam/read/'+dates.value;nav.append(dates);}
-    const unfinished=d.runs.filter(r=>r.status!=='published');
-    for(const r of unfinished){const row=$('div',undefined,'jam-line');row.append($('span',r.date+' · '+statusName[r.status]));
-      if(r.status==='review'||r.status==='draft')row.append(link(r.status==='review'?'挑选事件 →':'查看稿件 →','#jam/'+(r.status==='review'?'review/':'draft/')+r.id));
-      else if(!r.coverage_blocked) {const b=button('继续整理 →',()=>action(b,async()=>{await api('/runs/'+r.id+'/resume',{force:false});waitJob(token,r.id);}));row.append(b);if(r.has_draft)row.append(link('查看稿件 →','#jam/draft/'+r.id));}
-      view.append(row);
-      if(r.coverage_blocked){
-        const coverage=r.coverage||{};
-        const box=$('div',undefined,'jam-warning');
-        box.append($('p',`来源待补全 · ${coverage.confirmed||0}/${coverage.total||0} 个来源可确认。本次扫描日期：${r.date}。`),$('p','恢复旧任务会复用原扫描结果，不会重新抓取。可以重新扫描今日动态，或接受本期来源不完整后继续筛选。'));
-        const retry=button('重新扫描今日动态 →',()=>action(retry,async()=>{await api('/scan',{});waitJob(token);}));retry.disabled=d.job.status==='running';box.append(retry);
-        const details=$('details');details.append($('summary','查看未确认来源'));
-        for(const source of coverage.failed_sources||[])details.append($('p',source.name+'：'+source.error));box.append(details);view.append(box);
-      }
-      if(r.error){const detail=$('details',undefined,'jam-warning');detail.append($('summary',r.coverage_blocked?'其他处理方式':'查看原因'),$('p',r.error));
-        if(r.error.includes('覆盖率')){const b=button('接受本期来源不完整，继续',()=>action(b,async()=>{await api('/runs/'+r.id+'/resume',{force:true});waitJob(token,r.id);}));detail.append(b);}view.append(detail);}
+  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+  const link=(text,href)=>{const a=el('a',text);a.href=href;return a;};
+  const view=el('section',undefined,'jam');view.id='jam-view';view.hidden=true;document.getElementById('app').append(view);
+  let epoch=0;
+  function source(s){try{const u=new URL(s.url);if(!['https:','http:'].includes(u.protocol))return null;}catch{return null;}const a=link((s.label||'来源')+' ↗',s.url);a.target='_blank';a.rel='noopener noreferrer';return a;}
+  function companiesFor(item){
+    const canonical=value=>({openai:'OpenAI',anthropic:'Anthropic',claude:'Anthropic',chatgpt:'OpenAI',codex:'OpenAI'})[String(value).trim().toLowerCase()]||String(value).trim();
+    const explicit=canonical(item.company||'');
+    const known=explicit&&!['其他','其它','未知','未分类'].includes(explicit);
+    const title=String(item.title||'');
+    const names=[];
+    if(/\b(?:openai|chatgpt|codex|gpt(?:[- ]?\d[\w.-]*)?)\b/i.test(title))names.push('OpenAI');
+    if(/\b(?:anthropic|claude)\b/i.test(title))names.push('Anthropic');
+    // Explicit company headings take precedence. Only a joint announcement
+    // gets multiple groups, so comparisons do not duplicate unrelated news.
+    if(names.length>1&&/联合|共同|合作|携手|joint|partnership/i.test(title))return [...new Set([...(known?[explicit]:[]),...names])];
+    if(known)return [explicit];
+    if(names.length===1)return names;
+    if(names.length>1){
+      const subject=title.match(/^(?:【[^】]*】\s*)?(OpenAI|Anthropic|ChatGPT|Codex|Claude)\b/i);
+      if(subject)return [canonical(subject[1])];
     }
-    const bar=$('div',undefined,'jam-line');const scan=button(d.baseline?'整理今日动态 →':'初始化追踪 →',()=>action(scan,async()=>{await api(d.baseline?'/scan':'/baseline',{});waitJob(token);}));scan.disabled=d.job.status==='running';bar.append($('span',d.job.status==='running'?'正在整理…':''),scan);view.append(bar);
-    if(d.job.status==='running')waitJob(token,d.job.run_id);
-    else if(d.job.status==='failed')showError(Error(d.job.error));
-    if(!current){view.append($('p',unfinished.length?'尚无已定稿日报。请先确认上方稿件。':'还没有日报，点击“整理今日动态”开始。','jam-empty'));return;}
-    const news=await api('/runs/'+current.id+'/news');if(token!==epoch)return;
-    const list=$('ol',undefined,'jam-list');for(const [i,item]of news.items.entries()){const row=$('li',undefined,'jam-item');const body=$('div',undefined,'jam-copy');body.append($('h2',item.title),$('p',item.summary));for(const s of item.links||[])body.append(source(s));row.append($('span',String(i+1).padStart(2,'0'),'jam-num'),body);list.append(row);}view.append(list);
-    if(!news.items.length)view.append($('p','本期没有经确认的竞对事件。','jam-empty'));
+    const owners=new Set();
+    for(const source of item.links||[]){
+      try{
+        const url=new URL(source.url),host=url.hostname.toLowerCase().replace(/^www\./,'');
+        if(host==='openai.com'||host.endsWith('.openai.com')||host==='chatgpt.com')owners.add('OpenAI');
+        if(['anthropic.com','claude.com','claude.ai'].some(domain=>host===domain||host.endsWith('.'+domain)))owners.add('Anthropic');
+        if(['x.com','twitter.com'].includes(host)){
+          const account=url.pathname.split('/')[1].toLowerCase();
+          if(account==='openai')owners.add('OpenAI');
+          if(['anthropicai','claudeai'].includes(account))owners.add('Anthropic');
+        }
+      }catch{}
+    }
+    return owners.size===1?[...owners]:['其他'];
   }
-  async function review(rid,token){
-    const d=await api('/runs/'+rid+'/review');if(token!==epoch)return;
-    if(d.status!=='review'){if(d.status==='draft'||d.status==='published'){location.hash='#jam/draft/'+rid;return;}frame('正在生成稿件',d.date);const state=await api('/runs');if(state.job.status==='running')waitJob(token,rid);else{view.append(link('返回日报继续处理 →','#jam'));showError(Error(state.job.error||'写作尚未完成，请返回日报继续整理。'));}return;}
-    frame('挑选今日事件','Agent竞对动态追踪 · '+d.date);
-    const selected=new Set(d.selected);const tabs=$('nav',undefined,'jam-tabs');const list=$('ul',undefined,'jam-list');view.append(tabs,list);
-    let tab='selected',saveCount=0;const footer=$('div',undefined,'jam-actions');const count=$('span');const confirm=button('确认并生成 →',()=>action(confirm,async()=>{await pendingSelection;await api('/runs/'+rid+'/review',{selected:[...selected],revision:d.revision,confirm:true},'PUT');draftDirty=false;waitJob(token,rid);}),true);footer.append(count,confirm);view.append(footer);
-    const update=()=>{count.textContent='已选 '+selected.size+' 条';};update();
-    function save(){const payload={selected:[...selected],revision:d.revision};draftDirty=true;saveCount++;note('正在保存选择…');confirm.disabled=true;
-      pendingSelection=pendingSelection.catch(()=>{}).then(()=>api('/runs/'+rid+'/review',payload,'PUT')).then(()=>{if(token===epoch){note('选择已保存');if(saveCount===1)draftDirty=false;}}).catch(e=>{if(token===epoch)showError(e);throw e;}).finally(()=>{saveCount--;if(token===epoch)confirm.disabled=saveCount>0;});pendingSelection.catch(()=>{});}
-    const draw=()=>{tabs.replaceChildren();for(const [key,label]of [['selected','推荐'],['pending','待定'],['dropped','已淘汰']]){const b=button(label+' '+d.groups.filter(g=>g.decision===key).length,()=>{tab=key;draw();});b.setAttribute('aria-selected',String(tab===key));tabs.append(b);}list.replaceChildren();
-      for(const g of d.groups.filter(g=>g.decision===tab)){const row=$('li',undefined,'jam-item');const cb=$('input');cb.type='checkbox';cb.checked=selected.has(g.key);cb.disabled=!g.selectable;cb.setAttribute('aria-label',g.title);cb.onchange=()=>{cb.checked?selected.add(g.key):selected.delete(g.key);update();save();};
-        const body=$('div',undefined,'jam-copy');const title=$('h2');const label=$('label',g.title);const id='jam-cb-'+d.groups.indexOf(g);cb.id=id;label.htmlFor=id;title.append(label);body.append(title);
-        const detail=$('details');detail.append($('summary','查看依据'));if(g.reason)detail.append($('p',g.reason));for(const s of g.sources){const line=$('p');line.append(source(s));if(!s.available)line.append($('span',' · 正文未获取','jam-source-unavailable'));detail.append(line);}body.append(detail);if(!g.selectable)body.append($('p','正文未获取，暂不能入选','jam-source-unavailable'));row.append(cb,body);list.append(row);}
-      if(!list.children.length)list.append($('li','暂无事件','jam-empty'));
-    };draw();
-    const state=await api('/runs');if(token!==epoch)return;if(state.job.status==='running'){confirm.disabled=true;list.querySelectorAll('input').forEach(x=>x.disabled=true);if(state.job.run_id===rid)waitJob(token,rid);else note('正在处理另一项任务，请稍后刷新。');}
+  const companyOrder=(a,b)=>a==='其他'?(b==='其他'?0:1):b==='其他'?-1:a.localeCompare(b,'zh-CN');
+  async function loadArchive(){
+    const get=async path=>{
+      const response=await fetch('/api/jam'+path);
+      if(!response.ok)throw Error(`竞对内容加载失败（HTTP ${response.status}），请重试。`);
+      return response.json();
+    };
+    const response=await fetch('/api/jam/archive');
+    if(response.ok)return response.json();
+    if(response.status!==404)throw Error(`竞对内容加载失败（HTTP ${response.status}），请重试。`);
+    // Older running servers do not know the archive route until restarted.
+    // Use their existing read-only endpoints, and never include drafts.
+    const listing=await get('/runs');
+    const published=(listing.runs||[]).filter(run=>run.status==='published');
+    const editions=await Promise.all(published.map(async run=>{
+      const news=await get('/runs/'+encodeURIComponent(run.id)+'/news');
+      return (news.items||[]).map(item=>({...item,run_id:run.id,
+        date:item.date||run.date,company:(item.company||'其他').trim()||'其他'}));
+    }));
+    return {items:editions.flat().sort((a,b)=>b.date.localeCompare(a.date))};
   }
-  async function draft(rid,token){
-    const d=await api('/runs/'+rid+'/draft');if(token!==epoch)return;
-    if(d.status==='published'){location.hash='#jam/read/'+rid;return;}
-    frame('确认今日稿件',d.date+' · 草稿');
-    const editor=$('textarea',undefined,'jam-editor');editor.value=d.text;editor.hidden=true;editor.setAttribute('aria-label','Agent竞对动态追踪正文');
-    const cacheKey='mj-jam-draft-'+rid;
-    try{const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');if(cached&&cached.revision===d.revision&&cached.text!==d.text){editor.value=cached.text;draftDirty=true;note('已恢复未保存的修改');}}catch{}
-    const preview=$('div',undefined,'jam-preview');
-    function previewText(){preview.replaceChildren();for(const line of editor.value.split('\n')){if(!line.trim())continue;const heading=line.match(/^(#{1,6})\s+(.+)/);const n=$(heading?'h2':'p');if(/^\s+-/.test(line))n.style.paddingLeft=Math.min(line.search(/\S/),6)*10+'px';const text=(heading?heading[2]:line).replace(/^\s*-\s*/, '').replace(/\*\*/g,'');let start=0;for(const m of text.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)){n.append(document.createTextNode(text.slice(start,m.index)),source({label:m[1],url:m[2]}));start=m.index+m[0].length;}n.append(document.createTextNode(text.slice(start)));preview.append(n);}}
-    previewText();const edit=button('编辑正文',()=>{editor.hidden=!editor.hidden;preview.hidden=!editor.hidden;edit.textContent=editor.hidden?'编辑正文':'预览正文';if(editor.hidden)previewText();else editor.focus();});
-    const tools=$('div',undefined,'jam-line');tools.append($('span','Agent竞对动态追踪'),edit);view.append(tools,preview,editor);
-    editor.oninput=()=>{draftDirty=true;note('有未保存的修改');try{sessionStorage.setItem(cacheKey,JSON.stringify({revision:d.revision,text:editor.value}));}catch{}};
-    let rev=d.revision;const bar=$('div',undefined,'jam-actions');
-    const clearCache=()=>{try{sessionStorage.removeItem(cacheKey);}catch{}};
-    const save=button('保存草稿',()=>action(save,async()=>{const text=editor.value;const r=await api('/runs/'+rid+'/draft',{text,revision:rev},'PUT');rev=r.revision;d.revision=rev;draftDirty=editor.value!==text;if(!draftDirty)clearCache();note(draftDirty?'仍有未保存修改':'草稿已保存');}));
-    const final=button('确认定稿 →',()=>action(final,async()=>{editor.disabled=true;save.disabled=true;edit.disabled=true;try{await api('/runs/'+rid+'/draft',{text:editor.value,revision:rev,finalize:true},'PUT');draftDirty=false;clearCache();waitJob(token,rid);}catch(e){editor.disabled=false;save.disabled=false;edit.disabled=false;throw e;}}),true);
-    bar.append(save,final);view.append(bar);
-    const state=await api('/runs');if(token!==epoch)return;
-    if(state.job.status==='running'&&state.job.run_id===rid){editor.disabled=true;save.disabled=true;final.disabled=true;edit.disabled=true;waitJob(token,rid);}
-    else if(state.job.status==='failed'&&state.job.run_id===rid)showError(Error(state.job.error));
-  }
-
   async function render(){
-    const token=++epoch;clearTimeout(timer);const match=location.hash.match(/^#jam(?:\/(review|draft|read)\/([\w-]+))?$/);
-    view.hidden=!match;document.body.classList.toggle('jam-mode',!!match);if(!match)return;
-    document.getElementById('home').hidden=true;document.getElementById('magazine').hidden=true;document.body.classList.remove('reader-mode');document.title='Agent竞对动态追踪 · 面筋';draftDirty=false;
-    frame('来点果酱','正在载入…');window.scrollTo(0,0);
-    try{if(match[1]==='review')await review(match[2],token);else if(match[1]==='draft')await draft(match[2],token);else await home(match[2],token);}catch(e){if(token===epoch)showError(e);}
+    const token=++epoch,active=/^#jam(?:\/|$)/.test(location.hash);
+    view.hidden=!active;document.body.classList.toggle('jam-mode',active);if(!active)return;
+    document.getElementById('home').hidden=true;document.getElementById('magazine').hidden=true;document.body.classList.remove('reader-mode');document.title='Agent竞对动态追踪 · 面筋';
+    view.replaceChildren();const mast=el('header',undefined,'jam-mast');mast.append(link('面筋','#home'),el('span','来点果酱'));view.append(mast);
+    const nav=el('nav',undefined,'jam-nav');nav.append(link('← 返回面经库','#library'));view.append(nav);
+    const hero=el('header',undefined,'jam-hero'),words=el('div');words.append(el('p','按公司 · 按时间'),el('h1','Agent竞对动态追踪'));const jar=el('img');jar.src='/fe-assets/jam.png';jar.alt='';hero.append(words,jar);view.append(hero);
+    const status=el('p','正在载入…','jam-notice');status.setAttribute('role','status');view.append(status);
+    try{
+      const data=await loadArchive();if(token!==epoch)return;
+      const items=(data.items||[]).map(item=>({...item,companies:companiesFor(item)}));status.textContent='';
+      const filters=el('div',undefined,'jam-archive-filters'),company=el('select'),date=el('select');
+      const add=(select,value,label)=>{const o=el('option',label);o.value=value;select.append(o);};
+      add(company,'','全部公司');for(const c of [...new Set(items.flatMap(x=>x.companies))].sort(companyOrder))add(company,c,c);
+      const params=new URLSearchParams(location.hash.split('?')[1]||'');company.value=params.get('company')||'';if(company.selectedIndex<0)company.value='';
+      const companyLabel=el('label','公司 '),dateLabel=el('label','日期 ');companyLabel.append(company);dateLabel.append(date);filters.append(companyLabel,dateLabel);view.append(filters);
+      const content=el('div');view.append(content);
+      function dates(){date.replaceChildren();add(date,'','全部日期');for(const d of [...new Set(items.filter(x=>!company.value||x.companies.includes(company.value)).map(x=>x.date))].sort().reverse())add(date,d,d);}
+      dates();date.value=params.get('date')||'';if(date.selectedIndex<0)date.value='';
+      function draw(){
+        content.replaceChildren();const selected=items.filter(x=>(!company.value||x.companies.includes(company.value))&&(!date.value||x.date===date.value));
+        status.textContent=`共 ${selected.length} 条竞对动态`;
+        if(!selected.length){content.append(el('p','暂无已定稿的竞对动态。','jam-empty'));return;}
+        const groups=new Map();for(const item of selected){for(const name of item.companies){if(company.value&&name!==company.value)continue;if(!groups.has(name))groups.set(name,[]);groups.get(name).push(item);}}
+        for(const [name,entries] of [...groups].sort(([a],[b])=>companyOrder(a,b))){const section=el('section',undefined,'jam-company-section');section.append(el('h2',name,'jam-company-title'));
+          entries.sort((a,b)=>b.date.localeCompare(a.date));let previous='',list;
+          for(const item of entries){if(item.date!==previous){previous=item.date;section.append(el('h3',item.date,'jam-date-title'));list=el('ul',undefined,'jam-list');section.append(list);}
+            const row=el('li',undefined,'jam-archive-item'),body=el('div',undefined,'jam-copy');body.append(el('h2',(item.tag?'【'+item.tag+'】':'')+item.title),el('p',item.summary));if(item.perspective)body.append(el('p',item.perspective));for(const s of item.links||[]){const a=source(s);if(a)body.append(a);}row.append(body);list.append(row);
+          }content.append(section);
+        }
+      }
+      function update(){const query=new URLSearchParams();if(company.value)query.set('company',company.value);if(date.value)query.set('date',date.value);history.replaceState(null,'','#jam'+(query.size?'/archive?'+query:''));draw();}
+      company.onchange=()=>{dates();update();};date.onchange=update;draw();
+    }catch(e){if(token===epoch){status.className='jam-notice jam-error';status.textContent=e.message;const retry=el('button','重新加载','jam-text-button');retry.onclick=render;view.append(retry);}}
   }
   document.addEventListener('click',e=>{if(e.target.closest('.jam-action,[data-action="jam"]')){e.preventDefault();e.stopImmediatePropagation();location.hash='#jam';}},true);
-  window.addEventListener('beforeunload',e=>{if(draftDirty){e.preventDefault();e.returnValue='';}});
   window.addEventListener('hashchange',render);render();
 })();

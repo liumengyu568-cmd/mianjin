@@ -3,6 +3,26 @@
 从小红书面经里检索真实面试问题：一页是**逐字保留原文**的帖子原文页，一页是每条结论都带出处的面经总结。
 设计文档见 `docs/面筋_PRD_V1.0.md`、`docs/面筋_技术方案_V1.0.md`。
 
+![面筋首页，可输入问题搜索或直接按回车浏览面经库](docs/screenshots/01-home.jpg)
+
+## 产品展示
+
+在面经库选择公司，就能按发布时间浏览面经。点击标题或「阅读原帖」即可查看面试问题和原帖图片。
+
+<details open>
+<summary>面经库 · 按公司浏览</summary>
+
+![面经库中的公司目录](docs/screenshots/02-library.jpg)
+
+</details>
+
+<details>
+<summary>KIMI 面经 · 展开查看完整列表</summary>
+
+![按发布时间从新到旧排列的 KIMI 面经](docs/screenshots/03-kimi-list.jpg)
+
+</details>
+
 ## 换设备后运行
 
 在当前设备的 `mianjin` 目录执行：
@@ -124,6 +144,10 @@ PaddleOCR/EasyOCR 双后端与头像过滤阈值、ModelScope 下载 gte-small-c
 ## 问问面筋：两个 RAG 入口
 
 首页搜索框提交问题，或在阅读页划选原文 →「问问面筋」，都会打开问答侧栏并调用原有 `rag_search_agent.run`。首页使用时效选择；划线提问默认不限时间、全库检索，也可选当前公司。摘录用于理解指代，来源公司不会自动变成硬过滤条件。
+
+例如，读到阿里面经里关于 RAG 知识库的第 24 题时，可以划选这道题，问「其他公司怎么问类似问题？」。
+
+![阿里面经原文中划线标记的第 24 题](docs/screenshots/08-highlight-note.jpg)
 
 - `POST /api/v2/asks`：`{query, time_range, scope: "all" | "company", selection?: {postId, companyId, block, start, end, quote}}`，先保存原文笔记和独立提问记录，再启动后台 RAG。
 - `GET /api/v2/asks/{id}`：查询进度、答案、原帖和出处；前端每秒读取一次，关闭侧栏后任务继续执行。

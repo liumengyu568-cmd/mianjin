@@ -86,6 +86,11 @@ def admin():
     return FileResponse(ADMIN_WEB / "index.html")
 
 
+@app.get("/admin/jam")
+def admin_jam():
+    return FileResponse(ADMIN_WEB / "jam.html")
+
+
 @app.get("/legacy")
 def legacy():
     return FileResponse(WEB_V3 / "legacy" / "index.html")

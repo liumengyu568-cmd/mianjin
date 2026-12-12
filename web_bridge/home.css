@@ -14,3 +14,15 @@
 .home .demo-notice{font-size:14px;letter-spacing:.1em;margin-top:25px}
 @media(max-width:850px){.search-form{--control-size:82px}}
 @media(max-width:600px){.search-form{--control-size:75px}.search-row{gap:10px}.search-row textarea{font-size:14px}.home .demo-notice{font-size:12px;letter-spacing:0}.knob-center{font-size:18px}}
+
+/* Use the installed HuaWen XingKai face; retain a readable fallback elsewhere. */
+:root{--serif:'STXingkai','华文行楷','Xingkai SC','Mianjin Hand','KaiTi',serif;--hand:var(--serif);--editorial:var(--serif);--ui:var(--serif)}
+/* The stationary slot mask clips the slice throughout its entire journey. */
+.appliance[data-state='baking'] .bread{transform:translateY(60%);filter:sepia(.3) saturate(1.45) brightness(.73) contrast(1.15);transition:transform 900ms ease-in-out,filter 3.2s ease-in}
+.appliance[data-state='ready'] .bread{animation:home-toast-rise 1800ms ease-in-out both;filter:sepia(.3) saturate(1.45) brightness(.73) contrast(1.15)}
+.appliance[data-state='ready'] .lever{transition-duration:1500ms}
+@keyframes home-toast-rise{0%{transform:translateY(60%)}80%{transform:translateY(-10%)}92%{transform:translateY(-7%)}100%{transform:translateY(-8%)}}
+.search-row textarea{font-size:clamp(14px,1.55vw,21px);padding:0;height:2.9em;display:block;align-content:center}
+
+/* Interview questions and review prose; numbering and section titles retain their typography. */
+.question-list li > p,.reader-article .prose p{font-family:"SimSun","宋体","Songti SC","STSong","Noto Serif CJK SC",serif;font-weight:700}

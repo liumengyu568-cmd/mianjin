@@ -28,6 +28,10 @@ class Resume(BaseModel):
     force: bool = False
 
 
+@router.get('/archive')
+def archive(): return call(service.archive)
+
+
 @router.get('/runs')
 def runs(): return call(service.listing)
 

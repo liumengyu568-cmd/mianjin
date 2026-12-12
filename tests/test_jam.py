@@ -103,3 +103,24 @@ def test_api_review_and_error_responses(jam,monkeypatch):
         assert c.put(f'/api/jam/runs/{RID}/review',json={'selected':['bad'],'revision':d['revision'],'confirm':True}).status_code==400
         assert c.get(f'/api/jam/runs/{RID}/news').status_code==404
         assert c.post('/api/jam/scan').status_code==409
+
+
+def test_public_archive_only_contains_published_items_sorted_by_date(jam, monkeypatch):
+    s, p, _ = jam
+    # A pending run may already have an exported file; it must stay private.
+    atomic(p/'news.json', {'items': [{'title': 'pending secret', 'company': 'OpenAI'}]})
+    for date, company in [('2026-11-24', 'OpenAI'), ('2026-12-06', 'Google')]:
+        folder = s.root/'runs'/f'{date}_published'
+        atomic(folder/'manifest.json', {'date': date, 'stages': {'finalize': {'status': 'done'}}})
+        atomic(folder/'news.json', {'items': [{'title': company+' news', 'company': company,
+                                             'summary': 'Original text', 'links': []}]})
+    monkeypatch.setattr(routes_jam, 'service', s)
+    app = FastAPI(); app.include_router(routes_jam.router, prefix='/api')
+    with TestClient(app) as client:
+        response = client.get('/api/jam/archive')
+    assert response.status_code == 200
+    data = response.json()
+    assert set(data) == {'items'}
+    assert [x['date'] for x in data['items']] == ['2026-12-06', '2026-11-24']
+    assert [x['company'] for x in data['items']] == ['Google', 'OpenAI']
+    assert all(x['summary'] == 'Original text' for x in data['items'])

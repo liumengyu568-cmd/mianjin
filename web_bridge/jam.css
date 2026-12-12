@@ -3,3 +3,13 @@
 @media(max-width:600px){.jam-mast{min-height:65px}.jam-mast>a{font-size:30px}.jam-hero{grid-template-columns:1fr 85px;gap:12px;padding:20px 0 26px}.jam-hero h1{font-size:32px}.jam-hero p{font-size:16px}.jam-hero img{max-height:100px}.jam-item{grid-template-columns:30px 1fr;gap:14px;padding:24px 0}.jam-copy h2{font-size:23px}.jam-copy p{font-size:17px}.jam-tabs{gap:24px}.jam-tabs button{font-size:19px}.jam-line{font-size:16px}.jam-actions{gap:15px;font-size:17px}.jam-primary{font-size:17px;padding:10px 17px}.jam-num{font-size:27px}.jam-editor{font-size:17px}.jam-nav{font-size:15px}}
 
 .jam-preview{font-size:19px;line-height:1.9;color:var(--body);padding:25px 0}.jam-preview p{margin:0 0 18px}.jam-preview h2{font-size:26px;color:var(--forest);margin:25px 0 15px}.jam-preview a{font-size:16px;text-decoration:underline}.jam-editor[hidden],.jam-preview[hidden]{display:none}
+
+/* Latin uses Times New Roman; Chinese glyphs fall back to Songti. */
+#jam-view,#jam-view *{font-family:"Times New Roman","SimSun","宋体","Songti SC","STSong","Noto Serif CJK SC",serif;font-weight:700}
+
+.jam-archive-filters{display:flex;flex-wrap:wrap;gap:24px;padding:20px 0;border-bottom:1px solid var(--rule)}
+.jam-archive-filters label{display:flex;align-items:center;gap:12px;font-size:18px}
+.jam-archive-filters select{max-width:240px;padding:8px 12px;border:1px solid var(--rule);background:transparent;color:var(--forest);font-size:18px}
+.jam-company-section{padding:25px 0}.jam-company-title{font-size:32px;margin:0 0 24px;border-bottom:2px solid var(--forest);padding-bottom:15px}
+.jam-date-title{font-size:20px;color:var(--rust);margin:24px 0 0}.jam-archive-item{padding:24px 0;border-bottom:1px solid var(--rule)}
+@media(max-width:600px){.jam-archive-filters{gap:12px}.jam-archive-filters select{max-width:210px}.jam-company-title{font-size:27px}}
